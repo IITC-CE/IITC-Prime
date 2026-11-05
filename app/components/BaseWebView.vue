@@ -7,6 +7,7 @@
     :userAgent="currentUA"
     :viewPortSize="viewPortSize"
     :debugMode="debugMode"
+    :schemeHandlers="schemeHandlers"
     @loaded="onWebViewLoaded"
     @loadStarted="onLoadStarted"
     @loadFinished="onLoadFinished"
@@ -48,6 +49,11 @@ export default {
     checkUrls: {
       type: Boolean,
       default: false,
+    },
+    // Read when the native WebView is created
+    schemeHandlers: {
+      type: Object,
+      default: () => ({}),
     },
   },
 
