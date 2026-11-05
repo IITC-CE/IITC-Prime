@@ -5,6 +5,7 @@
     ref="baseWebView"
     :src="webviewSrc"
     :checkUrls="true"
+    :schemeHandlers="schemeHandlers"
     @webview-loaded="onWebViewLoaded"
     @load-started="onLoadStarted"
     @load-finished="onLoadFinished"
@@ -27,6 +28,7 @@ import {
 import { injectCustomStyles, writeCustomStylesFile } from '~/utils/iitc-prime-resources';
 import { injectDebugBridge, writeDebugBridgeFile } from '@/utils/bridge/debug-bridge';
 import { injectDemoMode, writeDemoModeFile } from '@/utils/bridge/demo-mode';
+import { injectTileProxy, writeTileProxyFile } from '@/utils/bridge/tile-proxy';
 import {
   deletePluginScriptFile,
   readPluginScriptCode,
@@ -39,6 +41,7 @@ import { addViewportParam, isIntelUrl, isDemoUrl, INGRESS_INTEL_MAP } from '@/ut
 import { isIOS, isAndroid, Utils } from '@nativescript/core';
 import { webviewService } from '@/utils/webview/webview-service';
 import { clearWebViewCache } from '@/utils/webview/cache';
+import { clearTileProxyCache, tileProxySchemeHandlers } from '@/utils/webview/tile-proxy';
 
 import {
   changePortalHighlights,
@@ -63,6 +66,12 @@ const PRELOAD_SCRIPTS = [
     write: writeCustomStylesFile,
     inject: injectCustomStyles,
     check: 'document.getElementById("iitcprimecss") !== null',
+  },
+  {
+    name: 'iitcTileProxy',
+    write: writeTileProxyFile,
+    inject: injectTileProxy,
+    check: 'window.__iitcTileProxy === true',
   },
   {
     name: 'iitcBridge',
@@ -135,6 +144,10 @@ export default {
 
     webview() {
       return this.$refs.baseWebView?.webview;
+    },
+
+    schemeHandlers() {
+      return tileProxySchemeHandlers();
     },
   },
 
@@ -465,7 +478,10 @@ export default {
               }
               break;
             case 'ui/reloadIITC':
-              if (action.payload) await clearWebViewCache(webview);
+              if (action.payload) {
+                await clearWebViewCache(webview);
+                clearTileProxyCache();
+              }
               await this.$store.dispatch('ui/reloadWebView');
               break;
             case 'ui/iitcBootFinished': {
