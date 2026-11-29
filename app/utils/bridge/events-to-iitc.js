@@ -45,7 +45,7 @@ export const closeDialog = id => {
  * @param {boolean} persistentZoom Keep current zoom level
  */
 export const userLocationLocate = (lat, lng, accuracy, persistentZoom) => {
-  return `window.plugin?.userLocation?.locate(${lat}, ${lng}, ${accuracy}, ${persistentZoom}); true`;
+  return `window.iitcLoaded && window.plugin?.userLocation?.locate(${lat}, ${lng}, ${accuracy}, ${persistentZoom}); true`;
 };
 
 /**
@@ -73,7 +73,7 @@ export const userLocationOrientation = direction => {
  */
 export const setView = (lat, lng, persistentZoom) => {
   const zoom = persistentZoom ? 'window.map.getZoom()' : 'window.DEFAULT_ZOOM';
-  return `(window.map?.setView([${lat}, ${lng}], ${zoom}), true)`;
+  return `(window.iitcLoaded && window.map.setView([${lat}, ${lng}], ${zoom}), true)`;
 };
 
 /**
