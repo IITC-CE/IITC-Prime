@@ -21,8 +21,7 @@
       />
     </template>
 
-    <!-- Template for plugin items with SVG icons -->
-    <template #plugin-svg="{ item }">
+    <template #plugin="{ item }">
       <GridLayout
         class="list-item plugin-item"
         :class="{ 'list-item--first': item.isFirst, 'list-item--last': item.isLast }"
@@ -34,59 +33,8 @@
         @tap="onRowTap($event, item)"
         @contextMenu="onContextMenu($event, item)"
       >
-        <!-- SVG Plugin icon with badge -->
         <GridLayout col="0" class="plugin-icon-wrapper">
-          <AsyncSVGIcon :src="getPluginIcon(item)" icon-class="plugin-icon" />
-          <Label
-            v-if="item.user || item.override"
-            class="plugin-badge"
-            :class="item.override ? 'plugin-badge--override' : 'plugin-badge--user'"
-          />
-        </GridLayout>
-        <!-- Plugin info -->
-        <StackLayout col="1" class="plugin-info">
-          <Label :text="getPluginName(item)" class="list-item-title plugin-name" once="true" />
-          <Label
-            :text="getPluginDescription(item)"
-            class="list-item-subtitle plugin-description"
-            once="true"
-          />
-        </StackLayout>
-        <!-- Toggle switch (non-interactive visual; tap handled by wrapper) -->
-        <GridLayout id="switch-area" col="2" @tap="onSwitchTap(item)">
-          <AppSwitch
-            class="switch"
-            :checked="item.status === 'on'"
-            :isEnabled="!item.isCore"
-            isUserInteractionEnabled="false"
-          />
-        </GridLayout>
-        <ContentView
-          v-if="isIOS"
-          col="1"
-          colSpan="2"
-          class="list-separator"
-          :visibility="item.isLast ? 'collapse' : 'visible'"
-        />
-      </GridLayout>
-    </template>
-
-    <!-- Template for plugin items with raster icons -->
-    <template #plugin-raster="{ item }">
-      <GridLayout
-        class="list-item plugin-item"
-        :class="{ 'list-item--first': item.isFirst, 'list-item--last': item.isLast }"
-        columns="auto, *, auto"
-        :rows="String(rowHeight)"
-        :height="rowHeight"
-        width="100%"
-        v-on="rowListeners"
-        @tap="onRowTap($event, item)"
-        @contextMenu="onContextMenu($event, item)"
-      >
-        <!-- Raster Plugin icon with badge -->
-        <GridLayout col="0" class="plugin-icon-wrapper">
-          <AsyncRasterIcon :src="getPluginIcon(item)" icon-class="plugin-icon" />
+          <PluginIcon :src="getPluginIcon(item)" icon-class="plugin-icon" />
           <Label
             v-if="item.user || item.override"
             class="plugin-badge"
@@ -125,8 +73,7 @@
 
 <script>
 import { isIOS, Utils } from '@nativescript/core';
-import AsyncSVGIcon from './AsyncSVGIcon.vue';
-import AsyncRasterIcon from './AsyncRasterIcon.vue';
+import PluginIcon from './PluginIcon.vue';
 import AppSwitch from '@/components/base/AppSwitch.vue';
 import { enableListEdgeToEdge, pressFeedback } from '@/utils/platform/ui';
 import { contextMenu } from '@/utils/platform/context-menu';
@@ -143,8 +90,7 @@ export default {
 
   components: {
     AppSwitch,
-    AsyncSVGIcon,
-    AsyncRasterIcon,
+    PluginIcon,
   },
 
   props: {
@@ -269,40 +215,8 @@ export default {
   },
 
   methods: {
-    // Template selector function - determines which template to use
-    templateSelector(item, index, items) {
-      if (item.type === 'section-header') {
-        return 'section-header';
-      }
-
-      // Check if plugin has SVG icon
-      if (this.isPluginIconSVG(item)) {
-        return 'plugin-svg';
-      } else {
-        return 'plugin-raster';
-      }
-    },
-
-    isPluginIconSVG(plugin) {
-      const icon = plugin.icon64 || plugin.icon;
-      if (!icon) return false;
-
-      // Check if it's a data URL with SVG content
-      if (typeof icon === 'string' && icon.startsWith('data:image/svg+xml')) {
-        return true;
-      }
-
-      // Check if it's an SVG string (starts with <svg)
-      if (typeof icon === 'string' && icon.trim().startsWith('<svg')) {
-        return true;
-      }
-
-      // Check if it's a file path ending with .svg
-      if (typeof icon === 'string' && icon.toLowerCase().endsWith('.svg')) {
-        return true;
-      }
-
-      return false;
+    templateSelector(item) {
+      return item.type === 'section-header' ? 'section-header' : 'plugin';
     },
 
     getPluginName(plugin) {
@@ -314,7 +228,7 @@ export default {
     },
 
     getPluginIcon(plugin) {
-      return plugin.icon64 || plugin.icon || '~/assets/icons/userscript-no-icon.png';
+      return plugin.icon64 || plugin.icon || null;
     },
 
     // The switch and the actions of the plugin sheet
@@ -367,8 +281,7 @@ export default {
       if (isIOS) {
         // Without a known height the iOS list lays out every row up front to measure it,
         // which stalls the page for a full list.
-        args.object.setTemplateRowHeight('plugin-svg', ROW_HEIGHT);
-        args.object.setTemplateRowHeight('plugin-raster', ROW_HEIGHT);
+        args.object.setTemplateRowHeight('plugin', ROW_HEIGHT);
         this.updateIosContentInset();
         args.object.ios.keyboardDismissMode = 1; // UIScrollViewKeyboardDismissModeOnDrag
       }

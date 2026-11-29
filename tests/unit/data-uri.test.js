@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { rasterDataUri, svgFromDataUri } from '@/utils/data-uri';
+import { rasterBase64, svgFromDataUri } from '@/utils/data-uri';
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><text>Ω</text></svg>';
 const SVG_B64 = Buffer.from(SVG, 'utf8').toString('base64');
@@ -31,12 +31,10 @@ describe('svgFromDataUri', () => {
   });
 });
 
-describe('rasterDataUri', () => {
+describe('rasterBase64', () => {
   test('keeps valid base64 and drops whitespace', () => {
-    expect(rasterDataUri('data:image/PNG;base64,ab+c/d==')).toBe('data:image/png;base64,ab+c/d==');
-    expect(rasterDataUri('data:image/png;base64,ab+c\n/d==')).toBe(
-      'data:image/png;base64,ab+c/d=='
-    );
+    expect(rasterBase64('data:image/PNG;base64,ab+c/d==')).toBe('ab+c/d==');
+    expect(rasterBase64('data:image/png;base64,ab+c\n/d==')).toBe('ab+c/d==');
   });
 
   test.each([
@@ -48,6 +46,6 @@ describe('rasterDataUri', () => {
     'data:image/png;base64,ab-c_d==',
     'data:image/png;base64,ab%2Bc',
   ])('returns null for %s', uri => {
-    expect(rasterDataUri(uri)).toBeNull();
+    expect(rasterBase64(uri)).toBeNull();
   });
 });
