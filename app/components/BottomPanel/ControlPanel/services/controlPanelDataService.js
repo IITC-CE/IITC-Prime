@@ -4,6 +4,7 @@ import { l } from '@nativescript-community/l';
 import { DEFAULT_PANES } from '@/store/modules/navigation';
 
 const CHAT_PANES = 3;
+const OPTIONS_PANE = 'options';
 // Unlike the blocks, these rows end without a gap: the list would run into the map state bar
 const ROWS_WITHOUT_GAP = ['navigation-item', 'switch-single'];
 
@@ -55,13 +56,18 @@ export class ControlPanelDataService {
       segments: panes.slice(0, CHAT_PANES).map(toItem),
     });
 
-    const pluginPanes = panes.slice(DEFAULT_PANES.length);
-    pluginPanes.forEach((pane, index) => {
+    const pluginItems = panes
+      .slice(DEFAULT_PANES.length)
+      .map(toItem)
+      .sort(
+        (a, b) => (b.id === OPTIONS_PANE) - (a.id === OPTIONS_PANE) || a.text.localeCompare(b.text)
+      );
+    pluginItems.forEach((item, index) => {
       data.push({
         type: 'navigation-item',
-        ...toItem(pane),
+        ...item,
         isFirst: index === 0,
-        isLast: index === pluginPanes.length - 1,
+        isLast: index === pluginItems.length - 1,
       });
     });
 
