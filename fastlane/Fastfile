@@ -64,6 +64,7 @@ platform :ios do
       skip_screenshots: false,
       overwrite_screenshots: true,
       submit_for_review: true,
+      precheck_include_in_app_purchases: false,
       automatic_release: false,
       force: true,
     )
