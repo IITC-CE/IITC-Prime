@@ -34,6 +34,48 @@ index dee79c5..2fff492 100644
                  }
              }
              gotResponse = true;
+diff --git a/node_modules/@nativescript-community/ui-webview/index.common.js b/node_modules/@nativescript-community/ui-webview/index.common.js
+index d2a39fb..32faa0e 100644
+--- a/node_modules/@nativescript-community/ui-webview/index.common.js
++++ b/node_modules/@nativescript-community/ui-webview/index.common.js
+@@ -681,10 +681,18 @@ let WebViewExtBase = WebViewExtBase_1 = class WebViewExtBase extends ContainerVi
+      */
+     autoLoadJavaScriptFile(resourceName, filepath) {
+         if (this.src) {
+-            this.loadJavaScriptFile(resourceName, filepath);
++            this.loadJavaScriptFile(resourceName, filepath).catch((error) => this._autoInjectFailed('autoLoadJavaScriptFile', resourceName, error));
+         }
+         this.autoInjectScriptFiles.push({ resourceName, filepath });
+     }
++    /**
++     * The current page may still be loading, without the bridge: _onLoadFinished injects it again.
++     */
++    _autoInjectFailed(method, name, error) {
++        if (Trace.isEnabled()) {
++            Trace.write(`WebViewExt.${method}("${name}") - > Not injected into the current page: ${error}`, WebViewTraceCategory, Trace.messageType.info);
++        }
++    }
+     removeAutoLoadJavaScriptFile(resourceName) {
+         this.autoInjectScriptFiles = this.autoInjectScriptFiles.filter((data) => data.resourceName !== resourceName);
+     }
+@@ -693,7 +701,7 @@ let WebViewExtBase = WebViewExtBase_1 = class WebViewExtBase extends ContainerVi
+      */
+     autoLoadStyleSheetFile(resourceName, filepath, insertBefore) {
+         if (this.src) {
+-            this.loadStyleSheetFile(resourceName, filepath, insertBefore);
++            this.loadStyleSheetFile(resourceName, filepath, insertBefore).catch((error) => this._autoInjectFailed('autoLoadStyleSheetFile', resourceName, error));
+         }
+         this.autoInjectStyleSheetFiles.push({
+             resourceName,
+@@ -706,7 +714,7 @@ let WebViewExtBase = WebViewExtBase_1 = class WebViewExtBase extends ContainerVi
+     }
+     autoExecuteJavaScript(scriptCode, name) {
+         if (this.src) {
+-            this.executePromise(scriptCode);
++            this.executePromise(scriptCode).catch((error) => this._autoInjectFailed('autoExecuteJavaScript', name, error));
+         }
+         this.removeAutoExecuteJavaScript(name);
+         const fixedCodeBlock = scriptCode.trim();
 diff --git a/node_modules/@nativescript-community/ui-webview/index.ios.js b/node_modules/@nativescript-community/ui-webview/index.ios.js
 index 04e3e7a..123c7ea 100644
 --- a/node_modules/@nativescript-community/ui-webview/index.ios.js

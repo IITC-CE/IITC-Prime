@@ -1,6 +1,53 @@
 // Copyright (C) 2021-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
-import { ApplicationSettings } from '@nativescript/core';
+import {
+  ApplicationSettings,
+  File,
+  Folder,
+  isAndroid,
+  knownFolders,
+  path,
+} from '@nativescript/core';
+import { readTextFile, writeTextFile } from '@/utils/platform/text-file';
+
+// Plugin and IITC code, megabytes in all, is kept in files: iOS settings over 4 MB lose writes
+// made in quick succession, and Android parses its settings on the UI thread at app start.
+export const isFileKey = key =>
+  /(^|_)iitc_core$|^iitc_core_user$|_plugins_local$|^plugins_user$/.test(key);
+
+let folder = null;
+const getFolder = () =>
+  (folder ??= Folder.fromPath(
+    isAndroid
+      ? path.join(knownFolders.documents().path, 'storage')
+      : path.join(knownFolders.ios.library().path, 'Application Support', 'storage')
+  ));
+export const fileKeyPath = key => path.join(getFolder().path, key);
+
+const readRaw = key => {
+  if (!isFileKey(key)) return ApplicationSettings.getString(key, null);
+  const file = fileKeyPath(key);
+  // Settings fallback for a key storage-migration.js has not moved
+  return File.exists(file) ? readTextFile(file) : ApplicationSettings.getString(key, null);
+};
+
+const writeRaw = (key, value) => {
+  if (!isFileKey(key)) {
+    ApplicationSettings.setString(key, value);
+  } else if (typeof value === 'string') {
+    writeTextFile(fileKeyPath(key), value);
+  } else {
+    console.error(`value: '${value}' must be a string`);
+  }
+};
+
+const allKeys = () => {
+  const files = getFolder()
+    .getEntitiesSync()
+    .map(entity => entity.name)
+    .filter(isFileKey);
+  return [...new Set([...ApplicationSettings.getAllKeys(), ...files])];
+};
 
 export default {
   _one_to_array: function (key) {
@@ -10,7 +57,7 @@ export default {
     return key;
   },
   _get_one(key) {
-    const value = ApplicationSettings.getString(key, null);
+    const value = readRaw(key);
 
     try {
       return JSON.parse(value);
@@ -22,12 +69,12 @@ export default {
     if (typeof value !== 'string') {
       value = JSON.stringify(value);
     }
-    ApplicationSettings.setString(key, value);
+    writeRaw(key, value);
   },
 
   async get(keys) {
     if (keys === null || keys === undefined) {
-      keys = ApplicationSettings.getAllKeys();
+      keys = allKeys();
     }
     keys = this._one_to_array(keys);
     if (Array.isArray(keys)) {

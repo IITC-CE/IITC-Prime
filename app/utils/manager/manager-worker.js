@@ -23,6 +23,7 @@ import './worker-polyfills';
 import { knownFolders, path as fsPath, getFileAccess, isAndroid } from '@nativescript/core';
 import { Manager, wrapPluginCode, GM_API_UID } from 'lib-iitc-manager';
 import storage from '@/utils/storage';
+import { moveCodeToFiles } from '@/utils/storage-migration';
 import { writePluginScriptFile } from './plugin-scripts';
 import { createBackupZip, parseBackupZip, getBackupInfo, backupFilename } from '@/utils/backup';
 
@@ -56,6 +57,7 @@ const getManager = () => {
     return manager;
   }
 
+  moveCodeToFiles();
   manager = new Manager({
     storage: {
       async get(keys) {
