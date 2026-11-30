@@ -14,8 +14,7 @@
       <FlexboxLayout class="sheet-content">
         <!-- Header: icon + name / category -->
         <GridLayout class="plugin-header" columns="64, *" rows="auto">
-          <AsyncSVGIcon v-if="isIconSVG" col="0" :src="pluginIcon" icon-class="plugin-icon" />
-          <AsyncRasterIcon v-else col="0" :src="pluginIcon" icon-class="plugin-icon" />
+          <PluginIcon col="0" :src="pluginIcon" icon-class="plugin-icon" />
 
           <StackLayout col="1" class="header-info">
             <Label :text="displayName" class="plugin-name" textWrap="true" />
@@ -127,16 +126,14 @@ import {
   getBottomSheetInsetRefs,
   applyBottomSheetInsets,
 } from '@/utils/platform/ui';
-import AsyncSVGIcon from './plugins/AsyncSVGIcon.vue';
-import AsyncRasterIcon from './plugins/AsyncRasterIcon.vue';
+import PluginIcon from './plugins/PluginIcon.vue';
 import AppButton from '@/components/base/AppButton.vue';
 
 export default {
   name: 'PluginInfoSheet',
 
   components: {
-    AsyncSVGIcon,
-    AsyncRasterIcon,
+    PluginIcon,
     AppButton,
   },
 
@@ -172,16 +169,7 @@ export default {
     },
 
     pluginIcon() {
-      return this.plugin.icon64 || this.plugin.icon || '~/assets/icons/userscript-no-icon.svg';
-    },
-
-    isIconSVG() {
-      const icon = this.plugin.icon64 || this.plugin.icon;
-      if (!icon) return true;
-      if (typeof icon === 'string' && icon.startsWith('data:image/svg+xml')) return true;
-      if (typeof icon === 'string' && icon.trim().startsWith('<svg')) return true;
-      if (typeof icon === 'string' && icon.toLowerCase().endsWith('.svg')) return true;
-      return false;
+      return this.plugin.icon64 || this.plugin.icon || null;
     },
 
     hasDetails() {

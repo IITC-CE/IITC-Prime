@@ -1,7 +1,7 @@
 // Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
-// SVGView parses only SVG markup, and Image decodes every data URI as base64 and
-// throws on bad input, so plugin icons are checked here and fall back to a placeholder.
+// Plugin icon data URIs: an SVG is rendered from its markup, a raster is decoded from its base64
+// data, and anything else falls back to a placeholder.
 
 const DATA_URI_RE = /^data:([^,]*?),(.*)$/s;
 const BASE64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -52,9 +52,8 @@ export const svgFromDataUri = uri => {
   return /<svg[\s>]/i.test(svg) ? svg : null;
 };
 
-// The data URI if Image can decode it, otherwise null
-export const rasterDataUri = uri => {
+// Whitespace-free base64 data of a base64 data URI, or null
+export const rasterBase64 = uri => {
   const parsed = parseDataUri(uri);
-  const b64 = parsed?.isBase64 && cleanBase64(parsed.data);
-  return b64 ? `data:${parsed.mimeType};base64,${b64}` : null;
+  return (parsed?.isBase64 && cleanBase64(parsed.data)) || null;
 };
