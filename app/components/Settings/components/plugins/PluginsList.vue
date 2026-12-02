@@ -44,8 +44,10 @@
         <!-- Plugin info -->
         <StackLayout col="1" class="plugin-info">
           <Label :text="getPluginName(item)" class="list-item-title plugin-name" once="true" />
+          <!-- An empty iOS label still measures a line once it had text in a reused row -->
           <Label
             :text="getPluginDescription(item)"
+            :visibility="item.description ? 'visible' : 'collapse'"
             class="list-item-subtitle plugin-description"
             once="true"
           />
