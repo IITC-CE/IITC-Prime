@@ -44,8 +44,10 @@
         <!-- Plugin info -->
         <StackLayout col="1" class="plugin-info">
           <Label :text="getPluginName(item)" class="list-item-title plugin-name" once="true" />
+          <!-- An empty iOS label still measures a line once it had text in a reused row -->
           <Label
             :text="getPluginDescription(item)"
+            :visibility="item.description ? 'visible' : 'collapse'"
             class="list-item-subtitle plugin-description"
             once="true"
           />
@@ -68,6 +70,51 @@
         />
       </GridLayout>
     </template>
+
+    <template #plugin-detailed="{ item }">
+      <GridLayout class="plugin-card-cell" :height="detailedHeight + cardGap">
+        <GridLayout
+          class="list-item list-item--first list-item--last plugin-card"
+          columns="auto, *, auto"
+          :rows="`${headerHeight}, *`"
+          :height="detailedHeight"
+          v-on="rowListeners"
+          @tap="onRowTap($event, item)"
+          @contextMenu="onContextMenu($event, item)"
+        >
+          <GridLayout col="0" class="plugin-icon-wrapper">
+            <PluginIcon :src="getPluginIcon(item)" icon-class="plugin-icon" />
+            <Label
+              v-if="item.user || item.override"
+              class="plugin-badge"
+              :class="item.override ? 'plugin-badge--override' : 'plugin-badge--user'"
+            />
+          </GridLayout>
+          <StackLayout col="1" class="plugin-info">
+            <Label :text="getPluginName(item)" class="list-item-title plugin-name" />
+            <Label
+              :text="item.category || $L('plugin_info.default_category')"
+              class="plugin-category"
+            />
+          </StackLayout>
+          <GridLayout id="switch-area" col="2" @tap="onSwitchTap(item)">
+            <AppSwitch
+              class="switch"
+              :checked="item.status === 'on'"
+              isUserInteractionEnabled="false"
+            />
+          </GridLayout>
+          <Label
+            row="1"
+            colSpan="3"
+            :text="getPluginDescription(item)"
+            class="list-item-subtitle plugin-card-description"
+            textWrap="true"
+            maxLines="3"
+          />
+        </GridLayout>
+      </GridLayout>
+    </template>
   </CollectionView>
 </template>
 
@@ -75,15 +122,28 @@
 import { isIOS, Utils } from '@nativescript/core';
 import PluginIcon from './PluginIcon.vue';
 import AppSwitch from '@/components/base/AppSwitch.vue';
-import { enableListEdgeToEdge, pressFeedback } from '@/utils/platform/ui';
+import { enableListEdgeToEdge, pressFeedback, textScaleExtraHeight } from '@/utils/platform/ui';
 import { contextMenu } from '@/utils/platform/context-menu';
 import { shareContent } from '@/utils/platform/system';
 
 // A two-line row as the platform draws it: Material 3 and iOS 26 give 72, earlier iOS 60
 const ROW_HEIGHT = isIOS && Utils.SDK_VERSION < 26 ? 60 : 72;
-// Match .section-header and .section-header--first
+// Card: the header and three lines of the description
+const DETAILED_HEIGHT = isIOS ? (Utils.SDK_VERSION < 26 ? 122 : 132) : 136;
+const CARD_HEADER_HEIGHT = 42;
+const CARD_GAP = 8;
+// Match the min-height of .section-header and .section-header--first
 const HEADER_HEIGHT = 56;
 const FIRST_HEADER_HEIGHT = 40;
+
+// Grown for the system font size. Font sizes of the lines: title 16, description 14, category 12,
+// section header 14
+const textHeights = () => ({
+  sectionHeaderExtra: textScaleExtraHeight(14),
+  rowHeight: ROW_HEIGHT + textScaleExtraHeight(16, 14),
+  headerHeight: CARD_HEADER_HEIGHT + textScaleExtraHeight(16, 12),
+  detailedHeight: DETAILED_HEIGHT + textScaleExtraHeight(16, 12, 14, 14, 14),
+});
 
 export default {
   name: 'PluginsList',
@@ -123,6 +183,11 @@ export default {
       type: Number,
       default: 0,
     },
+    // Search results: cards with the category and the description
+    detailed: {
+      type: Boolean,
+      default: false,
+    },
     // iOS: nothing above the list on the page, so it extends under the navigation bar too
     underNavigationBar: {
       type: Boolean,
@@ -131,7 +196,7 @@ export default {
   },
 
   data() {
-    return { isIOS, rowHeight: ROW_HEIGHT };
+    return { isIOS, cardGap: CARD_GAP, ...textHeights() };
   },
 
   computed: {
@@ -216,7 +281,8 @@ export default {
 
   methods: {
     templateSelector(item) {
-      return item.type === 'section-header' ? 'section-header' : 'plugin';
+      if (item.type === 'section-header') return 'section-header';
+      return this.detailed ? 'plugin-detailed' : 'plugin';
     },
 
     getPluginName(plugin) {
@@ -277,11 +343,15 @@ export default {
     onLoaded(args) {
       this.collectionViewRef = args.object;
       enableListEdgeToEdge(args.object);
+      // A new system font size recreates the activity and loads the list again, while this
+      // component lives on
+      Object.assign(this, textHeights());
 
       if (isIOS) {
         // Without a known height the iOS list lays out every row up front to measure it,
         // which stalls the page for a full list.
         args.object.setTemplateRowHeight('plugin', ROW_HEIGHT);
+        args.object.setTemplateRowHeight('plugin-detailed', DETAILED_HEIGHT + CARD_GAP);
         this.updateIosContentInset();
         args.object.ios.keyboardDismissMode = 1; // UIScrollViewKeyboardDismissModeOnDrag
       }
@@ -317,8 +387,8 @@ export default {
       const itemsDelta = enabledAfter - enabledBefore;
       if (itemsDelta === 0 || !this.collectionViewRef) return;
 
-      const ITEM_H = ROW_HEIGHT;
-      const HEADER_H = HEADER_HEIGHT;
+      const ITEM_H = this.rowHeight;
+      const HEADER_H = HEADER_HEIGHT + this.sectionHeaderExtra;
 
       // A new first header pushes down a header that grows to full height: a full header in all
       let heightDelta = itemsDelta * ITEM_H;
@@ -327,7 +397,9 @@ export default {
 
       // only compensate when the Enabled section items are fully above the viewport
       const enabledSectionEndY =
-        enabledBefore > 0 ? FIRST_HEADER_HEIGHT + enabledBefore * ITEM_H : 0;
+        enabledBefore > 0
+          ? FIRST_HEADER_HEIGHT + this.sectionHeaderExtra + enabledBefore * ITEM_H
+          : 0;
       if (scrollBefore <= enabledSectionEndY) return;
 
       if (isIOS) {
@@ -341,13 +413,17 @@ export default {
       }
     },
 
+    // In a card the switch area covers only the header
     isOnSwitch(args) {
       const row = args.object;
       const area = row.getViewById('switch-area');
-      if (isIOS) return args.getX() >= area.getLocationRelativeTo(row).x;
+      const { height } = area.getActualSize();
+      const inside = (x, y, origin) => x >= origin.x && y >= origin.y && y <= origin.y + height;
+      if (isIOS) return inside(args.getX(), args.getY(), area.getLocationRelativeTo(row));
       // Android hands the row the switch area's tap in the area's coordinates
       const x = Utils.layout.toDeviceIndependentPixels(args.android.getRawX());
-      return x >= area.getLocationOnScreen().x;
+      const y = Utils.layout.toDeviceIndependentPixels(args.android.getRawY());
+      return inside(x, y, area.getLocationOnScreen());
     },
 
     // The switch area handles its own taps
@@ -378,7 +454,7 @@ export default {
 // Right below the categories, which have padding of their own: 16 less from the top than
 // .section-header
 .section-header.section-header--first {
-  height: 40;
+  min-height: 40;
   padding-top: 12;
 
   @include ios-before-26 {
@@ -421,9 +497,12 @@ export default {
   }
 }
 
+// Centred labels sit low: more room above the capitals than below the baseline.
+// A margin instead would clip the category in the card header
 .plugin-info {
   vertical-align: center;
   margin-right: $spacing-m;
+  transform: translateY(-1.5);
 }
 
 .plugin-name {
@@ -436,5 +515,36 @@ export default {
 
 .switch {
   vertical-align: center;
+}
+
+.plugin-card-cell {
+  padding-bottom: 8; // CARD_GAP
+}
+
+.plugin-card {
+  padding: 12 $spacing-m;
+}
+
+// 12 from the icon to the text, as from the card top; the wrapper is 2 wider for the badge
+.plugin-card .plugin-icon-wrapper {
+  width: 42;
+  height: 42;
+  margin-right: 10;
+}
+
+.plugin-card .plugin-icon {
+  width: 40;
+  height: 40;
+}
+
+.plugin-category {
+  color: $on-surface-variant;
+  font-size: $font-size-small;
+  margin-top: $spacing-xxs;
+}
+
+.plugin-card-description {
+  margin-top: $spacing-s;
+  vertical-align: top;
 }
 </style>

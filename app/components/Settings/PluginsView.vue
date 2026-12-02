@@ -34,6 +34,7 @@
             :iitcCore="iitcCore"
             :showEnabledFirst="activeCategory === 'All' && !searching"
             :underNavigationBar="searching"
+            :detailed="searching"
             :bottomPadding="bottomPadding"
             @info="showPluginInfo"
             @toggle="togglePlugin"
@@ -55,6 +56,7 @@
           v-if="searchResults.length > 0"
           :plugins="searchResults"
           :topPadding="16"
+          detailed
           :bottomPadding="bottomPadding"
           @info="showPluginInfo"
           @toggle="togglePlugin"
