@@ -299,7 +299,7 @@ MDButton {
 }
 
 .section-header {
-  height: 56;
+  min-height: 56; // grows with the system font size
   padding: 28 16 10 0;
   color: $on-surface-variant;
   font-size: $font-size;

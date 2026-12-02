@@ -163,6 +163,35 @@ export const styleIosNavigationBar = page => {
 };
 
 /**
+ * How much taller lines of these font sizes get at the system font size than at 100%, for fixed
+ * row heights. Android only: iOS labels ignore the text size setting.
+ * @param {...number} fontSizes - one entry per line of text
+ * @returns {number} extra height in DIP
+ */
+export const textScaleExtraHeight = (...fontSizes) => {
+  if (!isAndroid) return 0;
+  const metrics = Utils.android.getApplicationContext().getResources().getDisplayMetrics();
+  const paint = new android.graphics.Paint();
+  const lineHeight = px => {
+    paint.setTextSize(px);
+    const fm = paint.getFontMetrics();
+    // NativeScript labels draw without font padding
+    return fm.descent - fm.ascent;
+  };
+  const extra = fontSizes.reduce((sum, size) => {
+    // applyDimension follows the non-linear scaling of large text on Android 14+
+    const px = android.util.TypedValue.applyDimension(
+      android.util.TypedValue.COMPLEX_UNIT_SP,
+      size,
+      metrics
+    );
+    return sum + lineHeight(px) - lineHeight(size * metrics.density);
+  }, 0);
+  // A smaller font keeps the default heights
+  return Math.max(0, Math.ceil(extra / metrics.density));
+};
+
+/**
  * Enable edge-to-edge scrolling for a ListView or CollectionView on Android.
  * Allows items to draw behind the navigation bar while scrolling.
  * Call from the `@loaded` event handler of the list component.

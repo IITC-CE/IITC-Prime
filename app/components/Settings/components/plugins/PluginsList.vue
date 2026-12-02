@@ -76,7 +76,7 @@
         <GridLayout
           class="list-item list-item--first list-item--last plugin-card"
           columns="auto, *, auto"
-          rows="42, *"
+          :rows="`${headerHeight}, *`"
           :height="detailedHeight"
           v-on="rowListeners"
           @tap="onRowTap($event, item)"
@@ -122,7 +122,7 @@
 import { isIOS, Utils } from '@nativescript/core';
 import PluginIcon from './PluginIcon.vue';
 import AppSwitch from '@/components/base/AppSwitch.vue';
-import { enableListEdgeToEdge, pressFeedback } from '@/utils/platform/ui';
+import { enableListEdgeToEdge, pressFeedback, textScaleExtraHeight } from '@/utils/platform/ui';
 import { contextMenu } from '@/utils/platform/context-menu';
 import { shareContent } from '@/utils/platform/system';
 
@@ -130,10 +130,20 @@ import { shareContent } from '@/utils/platform/system';
 const ROW_HEIGHT = isIOS && Utils.SDK_VERSION < 26 ? 60 : 72;
 // Card: the header and three lines of the description
 const DETAILED_HEIGHT = isIOS ? (Utils.SDK_VERSION < 26 ? 122 : 132) : 136;
+const CARD_HEADER_HEIGHT = 42;
 const CARD_GAP = 8;
-// Match .section-header and .section-header--first
+// Match the min-height of .section-header and .section-header--first
 const HEADER_HEIGHT = 56;
 const FIRST_HEADER_HEIGHT = 40;
+
+// Grown for the system font size. Font sizes of the lines: title 16, description 14, category 12,
+// section header 14
+const textHeights = () => ({
+  sectionHeaderExtra: textScaleExtraHeight(14),
+  rowHeight: ROW_HEIGHT + textScaleExtraHeight(16, 14),
+  headerHeight: CARD_HEADER_HEIGHT + textScaleExtraHeight(16, 12),
+  detailedHeight: DETAILED_HEIGHT + textScaleExtraHeight(16, 12, 14, 14, 14),
+});
 
 export default {
   name: 'PluginsList',
@@ -186,7 +196,7 @@ export default {
   },
 
   data() {
-    return { isIOS, rowHeight: ROW_HEIGHT, detailedHeight: DETAILED_HEIGHT, cardGap: CARD_GAP };
+    return { isIOS, cardGap: CARD_GAP, ...textHeights() };
   },
 
   computed: {
@@ -333,6 +343,9 @@ export default {
     onLoaded(args) {
       this.collectionViewRef = args.object;
       enableListEdgeToEdge(args.object);
+      // A new system font size recreates the activity and loads the list again, while this
+      // component lives on
+      Object.assign(this, textHeights());
 
       if (isIOS) {
         // Without a known height the iOS list lays out every row up front to measure it,
@@ -374,8 +387,8 @@ export default {
       const itemsDelta = enabledAfter - enabledBefore;
       if (itemsDelta === 0 || !this.collectionViewRef) return;
 
-      const ITEM_H = ROW_HEIGHT;
-      const HEADER_H = HEADER_HEIGHT;
+      const ITEM_H = this.rowHeight;
+      const HEADER_H = HEADER_HEIGHT + this.sectionHeaderExtra;
 
       // A new first header pushes down a header that grows to full height: a full header in all
       let heightDelta = itemsDelta * ITEM_H;
@@ -384,7 +397,9 @@ export default {
 
       // only compensate when the Enabled section items are fully above the viewport
       const enabledSectionEndY =
-        enabledBefore > 0 ? FIRST_HEADER_HEIGHT + enabledBefore * ITEM_H : 0;
+        enabledBefore > 0
+          ? FIRST_HEADER_HEIGHT + this.sectionHeaderExtra + enabledBefore * ITEM_H
+          : 0;
       if (scrollBefore <= enabledSectionEndY) return;
 
       if (isIOS) {
@@ -439,7 +454,7 @@ export default {
 // Right below the categories, which have padding of their own: 16 less from the top than
 // .section-header
 .section-header.section-header--first {
-  height: 40;
+  min-height: 40;
   padding-top: 12;
 
   @include ios-before-26 {
