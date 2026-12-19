@@ -3,7 +3,7 @@
 <template>
   <BaseWebView
     ref="baseWebView"
-    :src="intelMapUrl"
+    :src="webviewSrc"
     :checkUrls="true"
     @webview-loaded="onWebViewLoaded"
     @load-started="onLoadStarted"
@@ -33,6 +33,10 @@ import {
   pluginScriptName,
   PLUGINS_INJECTED_MAP,
 } from '@/utils/manager/plugin-scripts';
+import {
+  batchInjectPluginScripts,
+  createColdStartCoordinator,
+} from '@/utils/manager/plugin-injection';
 import BaseWebView from './BaseWebView.vue';
 import { addViewportParam, isIntelUrl, isDemoUrl, INGRESS_INTEL_MAP } from '@/utils/url-config';
 import { isIOS, isAndroid, Utils } from '@nativescript/core';
@@ -107,6 +111,7 @@ export default {
       lastInjectedUrl: null, // URL (without hash) for which bridge was last injected
       pendingInjectionUrl: null, // URL set by onLoadStarted; onLoadFinished only injects for this URL
       injectionInProgress: false,
+      scriptsReady: false, // Delays initial WebView navigation until preload + plugin scripts register
     };
   },
 
@@ -116,6 +121,10 @@ export default {
       const currentUrl = this.$store.state.ui.currentUrl;
       const finalUrl = addViewportParam(currentUrl, this.$store.getters['settings/isDesktopMode']);
       return finalUrl;
+    },
+
+    webviewSrc() {
+      return this.scriptsReady ? this.intelMapUrl : '';
     },
 
     webview() {
@@ -232,17 +241,25 @@ export default {
         }
       }
 
-      await this.registerPreloadScripts(webview);
-
-      // Manager may have finished before the webview was ready.
-      if (this.$store.state.manager.isInitialized) {
-        await this.registerPluginScripts();
+      try {
+        this.coldStartWebview = webview;
+        await this.coldStartCoordinator.onWebViewLoaded();
+      } catch (error) {
+        console.error('[AppWebView] Cold-start script registration failed:', error);
       }
 
       this.$emit('webview-loaded', { webview });
     },
 
-    async registerPreloadScripts(webview, { dynamicOnly = false } = {}) {
+    registerPreloadScripts(webview, { dynamicOnly = false } = {}) {
+      const promise = this._registerPreloadScripts(webview, { dynamicOnly });
+      if (!dynamicOnly) {
+        this.preloadRegistrationPromise = promise;
+      }
+      return promise;
+    },
+
+    async _registerPreloadScripts(webview, { dynamicOnly = false } = {}) {
       if (!webview) return;
       for (const script of PRELOAD_SCRIPTS) {
         if (dynamicOnly && !script.dynamic) continue;
@@ -288,6 +305,9 @@ export default {
     },
 
     async _runPluginRegistration() {
+      if (this.preloadRegistrationPromise) {
+        await this.preloadRegistrationPromise.catch(() => {});
+      }
       do {
         this.pluginRegistrationPending = false;
         await this._registerPluginScriptsOnce();
@@ -353,9 +373,11 @@ export default {
       }
 
       const scripts = await this.$store.dispatch('manager/getEnabledPluginScripts');
-      for (const script of scripts) {
-        if (injected.has(script.uid)) continue;
-        await this.injectPlugin(script);
+      const missingScripts = scripts.filter(script => !injected.has(script.uid));
+      try {
+        await batchInjectPluginScripts(this.webview, missingScripts, readPluginScriptCode);
+      } catch (error) {
+        console.error('[AppWebView] Batched plugin injection failed:', error);
       }
     },
 
@@ -383,9 +405,20 @@ export default {
   created() {
     // Non-reactive: avoid Vue observing large plugin code strings.
     this.registeredPluginUids = [];
+    this.preloadRegistrationPromise = null;
     this.pluginRegistrationPromise = null;
     this.pluginRegistrationPending = false;
+    this.coldStartWebview = null;
     this.reloadPending = false;
+    this.coldStartCoordinator = createColdStartCoordinator({
+      isManagerInitialized: () => this.$store.state.manager.isInitialized,
+      registerPreloadScripts: () =>
+        this.registerPreloadScripts(this.coldStartWebview ?? this.webview),
+      registerPluginScripts: () => this.registerPluginScripts(),
+      onReady: () => {
+        this.scriptsReady = true;
+      },
+    });
 
     this.mainPageActive_unwatch = this.$watch(
       () => this.$store.state.ui.isMainPageFocused,
@@ -400,6 +433,11 @@ export default {
     );
 
     this.store_unsubscribe = this.$store.subscribeAction({
+      error: async (action, _state, error) => {
+        if (action.type !== 'manager/run') return;
+        console.error('[AppWebView] manager/run failed, unblocking WebView load:', error);
+        await this.coldStartCoordinator.onManagerRunError();
+      },
       after: async (action, state) => {
         const webview = this.webview;
         // Gone with a destroyed Android activity, while GPS updates keep coming;
@@ -409,6 +447,8 @@ export default {
         try {
           switch (action.type) {
             case 'manager/run':
+              await this.coldStartCoordinator.onManagerRunAfter();
+              break;
             case 'manager/handlePluginEvent':
               await this.registerPluginScripts();
               break;
