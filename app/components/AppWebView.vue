@@ -33,6 +33,7 @@ import {
   pluginScriptName,
   PLUGINS_INJECTED_MAP,
 } from '@/utils/manager/plugin-scripts';
+import { planPluginRegistration } from '@/utils/manager/plugin-injection';
 import BaseWebView from './BaseWebView.vue';
 import { addViewportParam, isIntelUrl, isDemoUrl, INGRESS_INTEL_MAP } from '@/utils/url-config';
 import { isIOS, isAndroid, Utils } from '@nativescript/core';
@@ -307,22 +308,25 @@ export default {
 
       try {
         const scripts = await this.$store.dispatch('manager/getEnabledPluginScripts');
-        const newUids = scripts.map(s => s.uid);
-        const newUidSet = new Set(newUids);
 
-        for (const uid of this.registeredPluginUids) {
-          if (!newUidSet.has(uid)) {
-            removeAutoLoadScript(webview, pluginScriptName(uid));
-            await deletePluginScriptFile(uid);
-          }
+        // A recreated native view keeps none of them: register the whole list again
+        let registered = this.registeredPlugins;
+        if (webview.nativeViewProtected !== this.registeredPluginsView) {
+          registered = registered.map(({ uid }) => ({ uid, hash: null }));
         }
+        const { remove, add } = planPluginRegistration(registered, scripts);
 
-        for (const { uid, filePath } of scripts) {
+        const enabled = new Set(scripts.map(s => s.uid));
+        for (const uid of remove) {
           removeAutoLoadScript(webview, pluginScriptName(uid));
+          if (!enabled.has(uid)) await deletePluginScriptFile(uid);
+        }
+        for (const { uid, filePath } of add) {
           await webview.autoLoadJavaScriptFile(pluginScriptName(uid), filePath);
         }
 
-        this.registeredPluginUids = newUids;
+        this.registeredPlugins = scripts.map(({ uid, hash }) => ({ uid, hash }));
+        this.registeredPluginsView = webview.nativeViewProtected;
       } catch (error) {
         console.error('[AppWebView] Failed to register plugin scripts:', error);
       }
@@ -351,10 +355,10 @@ export default {
       const injected = new Set(JSON.parse(injectedJson || '[]'));
 
       // Fast path: all pre-registered plugins already ran -> skip the worker call.
-      // registeredPluginUids is empty before pre-registration, so fall through.
+      // registeredPlugins is empty before pre-registration, so fall through.
       if (
-        this.registeredPluginUids.length &&
-        this.registeredPluginUids.every(uid => injected.has(uid))
+        this.registeredPlugins.length &&
+        this.registeredPlugins.every(({ uid }) => injected.has(uid))
       ) {
         return;
       }
@@ -389,7 +393,8 @@ export default {
 
   created() {
     // Non-reactive: avoid Vue observing large plugin code strings.
-    this.registeredPluginUids = [];
+    this.registeredPlugins = []; // { uid, hash } in registration order
+    this.registeredPluginsView = null; // native view they were registered on
     this.pluginRegistrationPromise = null;
     this.pluginRegistrationPending = false;
     this.reloadPending = false;
