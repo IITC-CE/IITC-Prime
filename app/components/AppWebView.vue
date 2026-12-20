@@ -92,6 +92,13 @@ const PRELOAD_SCRIPTS = [
   },
 ];
 
+// On iOS, ui-webview's removeAutoLoadJavaScriptFile looks the script up under an
+// x-local:// key it never stores it under, so it removes nothing.
+const removeAutoLoadScript = (webview, name) => {
+  if (isIOS) webview.removeNamedWKUserScript(name);
+  else webview.removeAutoLoadJavaScriptFile(name);
+};
+
 export default {
   name: 'AppWebView',
 
@@ -305,13 +312,13 @@ export default {
 
         for (const uid of this.registeredPluginUids) {
           if (!newUidSet.has(uid)) {
-            webview.removeAutoLoadJavaScriptFile(pluginScriptName(uid));
+            removeAutoLoadScript(webview, pluginScriptName(uid));
             await deletePluginScriptFile(uid);
           }
         }
 
         for (const { uid, filePath } of scripts) {
-          webview.removeAutoLoadJavaScriptFile(pluginScriptName(uid));
+          removeAutoLoadScript(webview, pluginScriptName(uid));
           await webview.autoLoadJavaScriptFile(pluginScriptName(uid), filePath);
         }
 
