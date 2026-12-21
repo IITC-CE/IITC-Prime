@@ -25,6 +25,7 @@ import { Manager, wrapPluginCode, GM_API_UID } from 'lib-iitc-manager';
 import storage from '@/utils/storage';
 import { moveCodeToFiles } from '@/utils/storage-migration';
 import { writePluginScriptFile } from './plugin-scripts';
+import { scriptHash } from './plugin-injection';
 import { createBackupZip, parseBackupZip, getBackupInfo, backupFilename } from '@/utils/backup';
 
 // Worker global scope (NativeScript exposes onmessage/postMessage on global).
@@ -137,7 +138,7 @@ const handlers = {
       // GM API component is injected as-is; everything else gets GM bindings.
       const code = uid === GM_API_UID ? plugin.code : wrapPluginCode(plugin, m.sourceUrlPrefix);
       const filePath = await writePluginScriptFile(uid, code);
-      scripts.push({ uid, filePath });
+      scripts.push({ uid, filePath, hash: scriptHash(code) });
     }
     return scripts;
   },

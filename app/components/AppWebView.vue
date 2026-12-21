@@ -3,7 +3,7 @@
 <template>
   <BaseWebView
     ref="baseWebView"
-    :src="intelMapUrl"
+    :src="webviewSrc"
     :checkUrls="true"
     @webview-loaded="onWebViewLoaded"
     @load-started="onLoadStarted"
@@ -33,6 +33,7 @@ import {
   pluginScriptName,
   PLUGINS_INJECTED_MAP,
 } from '@/utils/manager/plugin-scripts';
+import { planPluginRegistration } from '@/utils/manager/plugin-injection';
 import BaseWebView from './BaseWebView.vue';
 import { addViewportParam, isIntelUrl, isDemoUrl, INGRESS_INTEL_MAP } from '@/utils/url-config';
 import { isIOS, isAndroid, Utils } from '@nativescript/core';
@@ -92,6 +93,15 @@ const PRELOAD_SCRIPTS = [
   },
 ];
 
+const FIRST_LOAD_SCRIPTS_TIMEOUT = 3000;
+
+// On iOS, ui-webview's removeAutoLoadJavaScriptFile looks the script up under an
+// x-local:// key it never stores it under, so it removes nothing.
+const removeAutoLoadScript = (webview, name) => {
+  if (isIOS) webview.removeNamedWKUserScript(name);
+  else webview.removeAutoLoadJavaScriptFile(name);
+};
+
 export default {
   name: 'AppWebView',
 
@@ -107,6 +117,7 @@ export default {
       lastInjectedUrl: null, // URL (without hash) for which bridge was last injected
       pendingInjectionUrl: null, // URL set by onLoadStarted; onLoadFinished only injects for this URL
       injectionInProgress: false,
+      scriptsReady: false, // the first page waits for its document-start scripts
     };
   },
 
@@ -116,6 +127,10 @@ export default {
       const currentUrl = this.$store.state.ui.currentUrl;
       const finalUrl = addViewportParam(currentUrl, this.$store.getters['settings/isDesktopMode']);
       return finalUrl;
+    },
+
+    webviewSrc() {
+      return this.scriptsReady ? this.intelMapUrl : '';
     },
 
     webview() {
@@ -232,11 +247,26 @@ export default {
         }
       }
 
-      await this.registerPreloadScripts(webview);
+      // The view loads again after a page on top of it closes; its scripts are still
+      // there, and adding them again would move them behind the plugins.
+      if (webview.nativeViewProtected !== this.preloadsView) {
+        await this.registerPreloadScripts(webview);
+        this.preloadsView = webview.nativeViewProtected;
+        // Plugins registered meanwhile run before the bridge now (IITC core checks
+        // window.app as it loads): add them again behind the preload scripts.
+        this.pluginsBeforePreloads = true;
+      }
 
-      // Manager may have finished before the webview was ready.
-      if (this.$store.state.manager.isInitialized) {
-        await this.registerPluginScripts();
+      // Installed plugins are registered from the cache, without waiting for manager/run
+      // and its update check. The first page waits for them, so IITC core boots with all
+      // of them and after the bridge; a stuck manager worker only delays it.
+      try {
+        await Promise.race([
+          this.registerPluginScripts(),
+          new Promise(resolve => setTimeout(resolve, FIRST_LOAD_SCRIPTS_TIMEOUT)),
+        ]);
+      } finally {
+        this.scriptsReady = true;
       }
 
       this.$emit('webview-loaded', { webview });
@@ -300,22 +330,29 @@ export default {
 
       try {
         const scripts = await this.$store.dispatch('manager/getEnabledPluginScripts');
-        const newUids = scripts.map(s => s.uid);
-        const newUidSet = new Set(newUids);
 
-        for (const uid of this.registeredPluginUids) {
-          if (!newUidSet.has(uid)) {
-            webview.removeAutoLoadJavaScriptFile(pluginScriptName(uid));
-            await deletePluginScriptFile(uid);
-          }
+        // A recreated native view keeps none of them: register the whole list again
+        let registered = this.registeredPlugins;
+        if (
+          webview.nativeViewProtected !== this.registeredPluginsView ||
+          this.pluginsBeforePreloads
+        ) {
+          registered = registered.map(({ uid }) => ({ uid, hash: null }));
         }
+        this.pluginsBeforePreloads = false;
+        const { remove, add } = planPluginRegistration(registered, scripts);
 
-        for (const { uid, filePath } of scripts) {
-          webview.removeAutoLoadJavaScriptFile(pluginScriptName(uid));
+        const enabled = new Set(scripts.map(s => s.uid));
+        for (const uid of remove) {
+          removeAutoLoadScript(webview, pluginScriptName(uid));
+          if (!enabled.has(uid)) await deletePluginScriptFile(uid);
+        }
+        for (const { uid, filePath } of add) {
           await webview.autoLoadJavaScriptFile(pluginScriptName(uid), filePath);
         }
 
-        this.registeredPluginUids = newUids;
+        this.registeredPlugins = scripts.map(({ uid, hash }) => ({ uid, hash }));
+        this.registeredPluginsView = webview.nativeViewProtected;
       } catch (error) {
         console.error('[AppWebView] Failed to register plugin scripts:', error);
       }
@@ -344,10 +381,10 @@ export default {
       const injected = new Set(JSON.parse(injectedJson || '[]'));
 
       // Fast path: all pre-registered plugins already ran -> skip the worker call.
-      // registeredPluginUids is empty before pre-registration, so fall through.
+      // registeredPlugins is empty before pre-registration, so fall through.
       if (
-        this.registeredPluginUids.length &&
-        this.registeredPluginUids.every(uid => injected.has(uid))
+        this.registeredPlugins.length &&
+        this.registeredPlugins.every(({ uid }) => injected.has(uid))
       ) {
         return;
       }
@@ -382,7 +419,10 @@ export default {
 
   created() {
     // Non-reactive: avoid Vue observing large plugin code strings.
-    this.registeredPluginUids = [];
+    this.registeredPlugins = []; // { uid, hash } in registration order
+    this.registeredPluginsView = null; // native view they were registered on
+    this.preloadsView = null;
+    this.pluginsBeforePreloads = false;
     this.pluginRegistrationPromise = null;
     this.pluginRegistrationPending = false;
     this.reloadPending = false;
