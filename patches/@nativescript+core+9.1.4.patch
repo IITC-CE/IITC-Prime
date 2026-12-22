@@ -1,3 +1,23 @@
+diff --git a/node_modules/@nativescript/core/http/http-request/index.android.js b/node_modules/@nativescript/core/http/http-request/index.android.js
+index 3ffbd9b..fef3c90 100644
+--- a/node_modules/@nativescript/core/http/http-request/index.android.js
++++ b/node_modules/@nativescript/core/http/http-request/index.android.js
+@@ -5,7 +5,14 @@ import { requestInternal } from '../http-request-internal';
+ import { getFilenameFromUrl, parseJSON } from './http-request-common';
+ const contentHandler = {
+     toArrayBuffer() {
+-        return Uint8Array.from(this.raw.toByteArray()).buffer;
++        // As upstream NativeScript#11636: one memcpy instead of a JNI call per byte
++        const bytes = this.raw.toByteArray();
++        const source = java.nio.ByteBuffer.wrap(bytes);
++        const buffer = ArrayBuffer.from(source);
++        delete buffer.nativeObject;
++        __releaseNativeCounterpart(source);
++        __releaseNativeCounterpart(bytes);
++        return buffer;
+     },
+     toString(encoding) {
+         let str;
 diff --git a/node_modules/@nativescript/core/ui/core/view/view-helper/index.ios.js b/node_modules/@nativescript/core/ui/core/view/view-helper/index.ios.js
 index 9e530af..85efc9c 100644
 --- a/node_modules/@nativescript/core/ui/core/view/view-helper/index.ios.js
