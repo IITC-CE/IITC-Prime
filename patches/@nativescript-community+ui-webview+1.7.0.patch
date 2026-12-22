@@ -34,11 +34,39 @@ index dee79c5..2fff492 100644
                  }
              }
              gotResponse = true;
+diff --git a/node_modules/@nativescript-community/ui-webview/index.common.d.ts b/node_modules/@nativescript-community/ui-webview/index.common.d.ts
+index 52442d1..0f86be8 100644
+--- a/node_modules/@nativescript-community/ui-webview/index.common.d.ts
++++ b/node_modules/@nativescript-community/ui-webview/index.common.d.ts
+@@ -189,6 +189,12 @@ export declare abstract class WebViewExtBase extends ContainerView {
+      */
+     keepNightMode: boolean;
+     get interceptScheme(): string;
++    /**
++     * Native handlers for custom URL schemes, by scheme. iOS registers each WKURLSchemeHandler;
++     * on Android, a subclass that owns the WebViewClient serves them. Read when the native view
++     * is created, so set it before.
++     */
++    schemeHandlers: Record<string, any>;
+     /**
+      * String value used when hooking to loadStarted event.
+      */
 diff --git a/node_modules/@nativescript-community/ui-webview/index.common.js b/node_modules/@nativescript-community/ui-webview/index.common.js
-index d2a39fb..32faa0e 100644
+index d2a39fb..6d5b8e9 100644
 --- a/node_modules/@nativescript-community/ui-webview/index.common.js
 +++ b/node_modules/@nativescript-community/ui-webview/index.common.js
-@@ -681,10 +681,18 @@ let WebViewExtBase = WebViewExtBase_1 = class WebViewExtBase extends ContainerVi
+@@ -252,6 +252,10 @@ let WebViewExtBase = WebViewExtBase_1 = class WebViewExtBase extends ContainerVi
+          * Whether to install event bridge
+          */
+         this.injectBridge = true;
++        /**
++         * Handlers for custom URL schemes, by scheme. Read when the native view is created.
++         */
++        this.schemeHandlers = {};
+     }
+     get interceptScheme() {
+         return 'x-local';
+@@ -681,10 +685,18 @@ let WebViewExtBase = WebViewExtBase_1 = class WebViewExtBase extends ContainerVi
       */
      autoLoadJavaScriptFile(resourceName, filepath) {
          if (this.src) {
@@ -58,7 +86,7 @@ index d2a39fb..32faa0e 100644
      removeAutoLoadJavaScriptFile(resourceName) {
          this.autoInjectScriptFiles = this.autoInjectScriptFiles.filter((data) => data.resourceName !== resourceName);
      }
-@@ -693,7 +701,7 @@ let WebViewExtBase = WebViewExtBase_1 = class WebViewExtBase extends ContainerVi
+@@ -693,7 +705,7 @@ let WebViewExtBase = WebViewExtBase_1 = class WebViewExtBase extends ContainerVi
       */
      autoLoadStyleSheetFile(resourceName, filepath, insertBefore) {
          if (this.src) {
@@ -67,7 +95,7 @@ index d2a39fb..32faa0e 100644
          }
          this.autoInjectStyleSheetFiles.push({
              resourceName,
-@@ -706,7 +714,7 @@ let WebViewExtBase = WebViewExtBase_1 = class WebViewExtBase extends ContainerVi
+@@ -706,7 +718,7 @@ let WebViewExtBase = WebViewExtBase_1 = class WebViewExtBase extends ContainerVi
      }
      autoExecuteJavaScript(scriptCode, name) {
          if (this.src) {
@@ -76,11 +104,55 @@ index d2a39fb..32faa0e 100644
          }
          this.removeAutoExecuteJavaScript(name);
          const fixedCodeBlock = scriptCode.trim();
+diff --git a/node_modules/@nativescript-community/ui-webview/index.ios.d.ts b/node_modules/@nativescript-community/ui-webview/index.ios.d.ts
+index 147fa2d..9c429b4 100644
+--- a/node_modules/@nativescript-community/ui-webview/index.ios.d.ts
++++ b/node_modules/@nativescript-community/ui-webview/index.ios.d.ts
+@@ -40,6 +40,10 @@ export declare class AWebView extends WebViewExtBase {
+     private allowsInlineMediaPlayback;
+     private mediaTypesRequiringUser;
+     createNativeView(): WKWebView;
++    /**
++     * Configuration for the native view. Override to change it, e.g. to register more URL scheme handlers.
++     */
++    createWebViewConfiguration(): WKWebViewConfiguration;
+     initNativeView(): void;
+     disposeNativeView(): void;
+     protected injectWebViewBridge(): Promise<void>;
 diff --git a/node_modules/@nativescript-community/ui-webview/index.ios.js b/node_modules/@nativescript-community/ui-webview/index.ios.js
-index 04e3e7a..123c7ea 100644
+index 04e3e7a..444c49b 100644
 --- a/node_modules/@nativescript-community/ui-webview/index.ios.js
 +++ b/node_modules/@nativescript-community/ui-webview/index.ios.js
-@@ -528,6 +528,11 @@ var WKNavigationDelegateNotaImpl = /** @class */ (function (_super) {
+@@ -22,6 +22,15 @@ export class AWebView extends WebViewExtBase {
+     }
+     zoomBy(zoomFactor) { }
+     createNativeView() {
++        return new WKWebView({
++            frame: CGRectZero,
++            configuration: this.createWebViewConfiguration()
++        });
++    }
++    /**
++     * Configuration for the native view. Override to change it, e.g. to register more URL scheme handlers.
++     */
++    createWebViewConfiguration() {
+         const configuration = WKWebViewConfiguration.new();
+         configuration.dataDetectorTypes = -1 /* WKDataDetectorTypes.All */;
+         this.wkWebViewConfiguration = configuration;
+@@ -38,10 +47,8 @@ export class AWebView extends WebViewExtBase {
+             this.wkCustomUrlSchemeHandler = new CustomUrlSchemeHandler();
+             configuration.setURLSchemeHandlerForURLScheme(this.wkCustomUrlSchemeHandler, this.interceptScheme);
+         }
+-        return new WKWebView({
+-            frame: CGRectZero,
+-            configuration
+-        });
++        Object.keys(this.schemeHandlers || {}).forEach((scheme) => configuration.setURLSchemeHandlerForURLScheme(this.schemeHandlers[scheme], scheme));
++        return configuration;
+     }
+     initNativeView() {
+         super.initNativeView();
+@@ -528,6 +535,11 @@ var WKNavigationDelegateNotaImpl = /** @class */ (function (_super) {
              decisionHandler(WKNavigationActionPolicy.Allow);
              return;
          }
@@ -92,7 +164,7 @@ index 04e3e7a..123c7ea 100644
          var shouldOverrideUrlLoading = owner._onShouldOverrideUrlLoading(url, httpMethod, navType);
          if (shouldOverrideUrlLoading === true) {
              if (Trace.isEnabled()) {
-@@ -594,7 +599,7 @@ var WKNavigationDelegateNotaImpl = /** @class */ (function (_super) {
+@@ -594,7 +606,7 @@ var WKNavigationDelegateNotaImpl = /** @class */ (function (_super) {
          if (Trace.isEnabled()) {
              Trace.write("WKNavigationDelegateClass.webViewDidFailNavigationWithError(\"".concat(error.localizedDescription, "\")"), WebViewTraceCategory, Trace.messageType.info);
          }
@@ -101,7 +173,7 @@ index 04e3e7a..123c7ea 100644
      };
      WKNavigationDelegateNotaImpl.prototype.webViewDidFailProvisionalNavigationWithError = function (webView, navigation, error) {
          var owner = this.owner.get();
-@@ -608,7 +613,7 @@ var WKNavigationDelegateNotaImpl = /** @class */ (function (_super) {
+@@ -608,7 +620,7 @@ var WKNavigationDelegateNotaImpl = /** @class */ (function (_super) {
          if (Trace.isEnabled()) {
              Trace.write("WKNavigationDelegateClass.webViewDidFailProvisionalNavigationWithError(".concat(error.localizedDescription), WebViewTraceCategory, Trace.messageType.info);
          }
@@ -110,7 +182,7 @@ index 04e3e7a..123c7ea 100644
      };
      WKNavigationDelegateNotaImpl.ObjCProtocols = [WKNavigationDelegate];
      return WKNavigationDelegateNotaImpl;
-@@ -714,6 +719,14 @@ var WKUIDelegateNotaImpl = /** @class */ (function (_super) {
+@@ -714,6 +726,14 @@ var WKUIDelegateNotaImpl = /** @class */ (function (_super) {
          if (navigationAction && navigationAction.request && navigationAction.request.URL && (!navigationAction.targetFrame || !navigationAction.targetFrame.mainFrame)) {
              var supportPopups = (_a = owner === null || owner === void 0 ? void 0 : owner.supportPopups) !== null && _a !== void 0 ? _a : true;
              if (supportPopups) {
@@ -125,7 +197,7 @@ index 04e3e7a..123c7ea 100644
                  try {
                      var popupConfig = configuration;
                      // iOS shares WKUserContentController between parent and popup webviews by default.
-@@ -723,6 +736,8 @@ var WKUIDelegateNotaImpl = /** @class */ (function (_super) {
+@@ -723,6 +743,8 @@ var WKUIDelegateNotaImpl = /** @class */ (function (_super) {
                      if (webView.customUserAgent) {
                          popupWebView_1.customUserAgent = webView.customUserAgent;
                      }
@@ -134,7 +206,7 @@ index 04e3e7a..123c7ea 100644
                      var currentVC = webView.window ? webView.window.rootViewController : null;
                      while (currentVC && currentVC.presentedViewController) {
                          currentVC = currentVC.presentedViewController;
-@@ -767,6 +782,15 @@ var WKUIDelegateNotaImpl = /** @class */ (function (_super) {
+@@ -767,6 +789,15 @@ var WKUIDelegateNotaImpl = /** @class */ (function (_super) {
                                      simpleUIDelegate_1 = null;
                                      popupNavDelegate_1 = null;
                                  });
@@ -150,7 +222,7 @@ index 04e3e7a..123c7ea 100644
                              }
                          }, {
                              protocols: [WKUIDelegate]
-@@ -783,14 +807,30 @@ var WKUIDelegateNotaImpl = /** @class */ (function (_super) {
+@@ -783,14 +814,30 @@ var WKUIDelegateNotaImpl = /** @class */ (function (_super) {
                          var PopupNavDelegate = NSObject.extend({
                              webViewDecidePolicyForNavigationActionDecisionHandler: function (wkWebView, navigationAction, decisionHandler) {
                                  var _a;
@@ -164,15 +236,15 @@ index 04e3e7a..123c7ea 100644
 +                                    // Iframes must not close the popup; new windows are handled in createWebView
 +                                    if (!navigationAction.targetFrame || !navigationAction.targetFrame.mainFrame) {
 +                                        decisionHandler(WKNavigationActionPolicy.Allow);
-+                                        return;
-+                                    }
+                                         return;
+                                     }
 +                                    var url = (_a = navigationAction.request.URL) === null || _a === void 0 ? void 0 : _a.absoluteString;
 +                                    // Already decided above
 +                                    if (url && url === firstUrl_1) {
 +                                        firstUrl_1 = null;
 +                                        decisionHandler(WKNavigationActionPolicy.Allow);
-                                         return;
-                                     }
++                                        return;
++                                    }
 +                                    if (url && owner) {
 +                                        var cancelled = owner._onPopupNavigate(url);
 +                                        if (cancelled) {

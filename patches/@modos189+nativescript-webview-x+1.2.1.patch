@@ -1,0 +1,97 @@
+diff --git a/node_modules/@modos189/nativescript-webview-x/index.android.js b/node_modules/@modos189/nativescript-webview-x/index.android.js
+index b954c0e..ddf32f0 100644
+--- a/node_modules/@modos189/nativescript-webview-x/index.android.js
++++ b/node_modules/@modos189/nativescript-webview-x/index.android.js
+@@ -126,6 +126,7 @@ export class WebViewX extends AWebView {
+         const localResourceClient = new com.modos189.webviewx.LocalResourceWebViewClient(nsClient);
+         localResourceClient.setInterceptScheme(this.interceptScheme);
+         this.localResourceMap.forEach((filepath, resourceName) => localResourceClient.registerLocalResource(resourceName, filepath));
++        Object.keys(this.schemeHandlers || {}).forEach((scheme) => localResourceClient.setSchemeHandler(scheme, this.schemeHandlers[scheme]));
+         this._localResourceClient = localResourceClient;
+         wv.setWebViewClient(localResourceClient);
+         this.loadDocumentStartScripts();
+@@ -136,6 +137,8 @@ export class WebViewX extends AWebView {
+         for (const script of this.documentStartScripts) {
+             script.handler = null;
+         }
++        // The WebView may outlive this view; stop handing it new requests
++        Object.keys(this.schemeHandlers || {}).forEach((scheme) => this._localResourceClient?.setSchemeHandler(scheme, null));
+         this._localResourceClient = null;
+         this._finishFileChooser(null);
+         this._xPopupClient = null;
+diff --git a/node_modules/@modos189/nativescript-webview-x/platforms/android/java/com/modos189/webviewx/LocalResourceWebViewClient.java b/node_modules/@modos189/nativescript-webview-x/platforms/android/java/com/modos189/webviewx/LocalResourceWebViewClient.java
+index c154bbb..301ae25 100644
+--- a/node_modules/@modos189/nativescript-webview-x/platforms/android/java/com/modos189/webviewx/LocalResourceWebViewClient.java
++++ b/node_modules/@modos189/nativescript-webview-x/platforms/android/java/com/modos189/webviewx/LocalResourceWebViewClient.java
+@@ -7,6 +7,7 @@ import android.webkit.WebResourceResponse;
+ import android.webkit.WebView;
+ import android.webkit.WebViewClient;
+ 
++import java.io.ByteArrayInputStream;
+ import java.io.File;
+ import java.io.FileInputStream;
+ import java.util.HashMap;
+@@ -16,7 +17,8 @@ import java.util.Set;
+ import java.util.concurrent.ConcurrentHashMap;
+ 
+ /**
+- * Serves registered local resources for the intercept scheme (x-local://).
++ * Serves registered local resources for the intercept scheme (x-local://), and custom schemes
++ * through SchemeHandler implementations.
+  *
+  * shouldInterceptRequest is called on a Chromium network thread. Implemented in JS, every
+  * request would wait for the UI thread, and a request still in flight after the view is
+@@ -54,6 +56,7 @@ public class LocalResourceWebViewClient extends WebViewClient {
+     private final WebViewClient delegate;
+     private final Map<String, String> localResources = new ConcurrentHashMap<>();
+     private volatile String interceptScheme = "x-local";
++    private final Map<String, SchemeHandler> schemeHandlers = new ConcurrentHashMap<>();
+ 
+     public LocalResourceWebViewClient(WebViewClient delegate) {
+         this.delegate = delegate;
+@@ -63,6 +66,14 @@ public class LocalResourceWebViewClient extends WebViewClient {
+         interceptScheme = scheme;
+     }
+ 
++    public void setSchemeHandler(String scheme, SchemeHandler handler) {
++        if (handler != null) {
++            schemeHandlers.put(scheme.toLowerCase(), handler);
++        } else {
++            schemeHandlers.remove(scheme.toLowerCase());
++        }
++    }
++
+     public void registerLocalResource(String resourceName, String filepath) {
+         localResources.put(resourceName, filepath);
+     }
+@@ -73,6 +84,15 @@ public class LocalResourceWebViewClient extends WebViewClient {
+ 
+     @Override
+     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
++        String scheme = request.getUrl().getScheme();
++        SchemeHandler handler = scheme != null ? schemeHandlers.get(scheme.toLowerCase()) : null;
++        if (handler != null) {
++            try {
++                return handler.handle(request);
++            } catch (Throwable t) {
++                return new WebResourceResponse("text/plain", null, 502, "Bad Gateway", new HashMap<String, String>(), new ByteArrayInputStream(new byte[0]));
++            }
++        }
+         WebResourceResponse response = interceptLocalResource(request.getUrl().toString());
+         return response != null ? response : super.shouldInterceptRequest(view, request);
+     }
+diff --git a/node_modules/@modos189/nativescript-webview-x/platforms/android/java/com/modos189/webviewx/SchemeHandler.java b/node_modules/@modos189/nativescript-webview-x/platforms/android/java/com/modos189/webviewx/SchemeHandler.java
+new file mode 100644
+index 0000000..40502b0
+--- /dev/null
++++ b/node_modules/@modos189/nativescript-webview-x/platforms/android/java/com/modos189/webviewx/SchemeHandler.java
+@@ -0,0 +1,9 @@
++package com.modos189.webviewx;
++
++import android.webkit.WebResourceRequest;
++import android.webkit.WebResourceResponse;
++
++/** Serves a custom URL scheme. Called on a Chromium network thread, which may block. */
++public interface SchemeHandler {
++    WebResourceResponse handle(WebResourceRequest request);
++}
