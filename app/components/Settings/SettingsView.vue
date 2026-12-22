@@ -108,7 +108,7 @@
   </SettingsBase>
 </template>
 
-<script>
+<script lang="ts">
 import { mapGetters, mapActions } from 'vuex';
 import { markRaw } from 'vue';
 

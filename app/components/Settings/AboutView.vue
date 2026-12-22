@@ -31,7 +31,7 @@
   </SettingsBase>
 </template>
 
-<script>
+<script lang="ts">
 import { markRaw } from 'vue';
 import SettingsBase from './SettingsBase.vue';
 import SettingsItem from './components/SettingsItem.vue';

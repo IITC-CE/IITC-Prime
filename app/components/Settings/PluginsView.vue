@@ -73,7 +73,7 @@
   </SettingsBase>
 </template>
 
-<script>
+<script lang="ts">
 import { isAndroid } from '@nativescript/core';
 import { mapActions, mapGetters } from 'vuex';
 import { reactive, markRaw } from 'vue';

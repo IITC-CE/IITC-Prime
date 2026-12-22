@@ -15,7 +15,7 @@
   </StackLayout>
 </template>
 
-<script>
+<script lang="ts">
 import SelectField from '@/components/base/SelectField.vue';
 
 export default {

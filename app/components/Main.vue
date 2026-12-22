@@ -81,7 +81,7 @@
   </Frame>
 </template>
 
-<script>
+<script lang="ts">
 import {
   AndroidApplication,
   Application,

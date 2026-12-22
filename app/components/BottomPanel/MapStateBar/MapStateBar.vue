@@ -41,7 +41,7 @@
   </GridLayout>
 </template>
 
-<script>
+<script lang="ts">
 import { mapState, mapActions } from 'vuex';
 import PortalStatusView from './PortalStatusView.vue';
 import MapStatusView from './MapStatusView.vue';

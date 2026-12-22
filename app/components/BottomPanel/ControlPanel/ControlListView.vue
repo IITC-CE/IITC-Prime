@@ -244,7 +244,7 @@
   </CollectionView>
 </template>
 
-<script>
+<script lang="ts">
 import SelectField from '@/components/base/SelectField.vue';
 import AppSwitch from '@/components/base/AppSwitch.vue';
 import { $navigateTo } from 'nativescript-vue';

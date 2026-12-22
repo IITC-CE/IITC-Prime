@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <AppButton
@@ -13,7 +13,7 @@
   />
 </template>
 
-<script>
+<script lang="ts">
 import { CoreTypes } from '@nativescript/core';
 import AppButton from '@/components/base/AppButton.vue';
 

@@ -1,10 +1,10 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <Image :src="currentSrc" :class="iconClass" stretch="aspectFit" loadMode="async" />
 </template>
 
-<script>
+<script lang="ts">
 import { getIcon, loadIcon } from '@/utils/icon-cache';
 
 const PLACEHOLDER = '~/assets/icons/userscript-no-icon.png';

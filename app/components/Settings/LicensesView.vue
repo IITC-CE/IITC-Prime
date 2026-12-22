@@ -46,7 +46,7 @@
   </SettingsBase>
 </template>
 
-<script>
+<script lang="ts">
 import { markRaw } from 'vue';
 import { isAndroid, isIOS } from '@nativescript/core';
 import SettingsBase from './SettingsBase.vue';

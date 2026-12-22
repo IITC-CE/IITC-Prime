@@ -80,7 +80,7 @@
   </BottomSheet>
 </template>
 
-<script>
+<script lang="ts">
 import { mapState, mapActions, mapGetters } from 'vuex';
 import AppControlListView from '@/components/BottomPanel/ControlPanel/ControlListView.vue';
 import ControlButton from '@/components/BottomPanel/ControlButton.vue';

@@ -64,7 +64,7 @@
   </SettingsBase>
 </template>
 
-<script>
+<script lang="ts">
 import { mapActions, mapGetters } from 'vuex';
 import { markRaw } from 'vue';
 import { statusErrorText } from '@/utils/manager/error-text';
