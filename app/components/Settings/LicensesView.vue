@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <SettingsBase :title="$L('licenses.title')" use-scroll="false" v-slot="{ bottomPadding }">
@@ -49,7 +49,7 @@
 <script>
 import { markRaw } from 'vue';
 import { isAndroid, isIOS } from '@nativescript/core';
-import SettingsBase from './SettingsBase';
+import SettingsBase from './SettingsBase.vue';
 import { openUrl } from '@nativescript/core/utils';
 import {
   enableListEdgeToEdge,

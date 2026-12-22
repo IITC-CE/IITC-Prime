@@ -1,4 +1,4 @@
-// Copyright (C) 2024-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <GridLayout
@@ -43,8 +43,8 @@
 
 <script>
 import { mapState, mapActions } from 'vuex';
-import PortalStatusView from './PortalStatusView';
-import MapStatusView from './MapStatusView';
+import PortalStatusView from './PortalStatusView.vue';
+import MapStatusView from './MapStatusView.vue';
 import { VelocityTracker } from '@nativescript-community/ui-persistent-bottomsheet/VelocityTracker';
 import { drawOverPadding, pressFeedback } from '@/utils/platform/ui';
 

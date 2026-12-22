@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <SettingsBase :title="$L('backup.title')">
@@ -110,9 +110,9 @@
 import { mapActions } from 'vuex';
 import { markRaw } from 'vue';
 
-import SettingsBase from './SettingsBase';
-import SettingsSection from './components/SettingsSection';
-import SettingsItem from './components/SettingsItem';
+import SettingsBase from './SettingsBase.vue';
+import SettingsSection from './components/SettingsSection.vue';
+import SettingsItem from './components/SettingsItem.vue';
 import { selectFiles, shareFilePath } from '~/utils/file-manager';
 import { alert } from '~/utils/dialogs';
 import { goBack } from '~/utils/platform/navigation';

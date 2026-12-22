@@ -1,4 +1,4 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <SettingsBase
@@ -83,11 +83,11 @@ import { confirm } from '@/utils/dialogs';
 import { downloadPlugin, parsePlugin, installPlugin } from '@/utils/manager/plugin-installer';
 import { readFileContent } from '@/utils/file-manager';
 import { showSheet } from '@/utils/platform/ui';
-import SettingsBase from './SettingsBase';
-import AddPluginSheet from './components/AddPluginSheet';
-import PluginInfoSheet from './components/PluginInfoSheet';
-import CategoriesList from './components/plugins/CategoriesList';
-import PluginsList from './components/plugins/PluginsList';
+import SettingsBase from './SettingsBase.vue';
+import AddPluginSheet from './components/AddPluginSheet.vue';
+import PluginInfoSheet from './components/PluginInfoSheet.vue';
+import CategoriesList from './components/plugins/CategoriesList.vue';
+import PluginsList from './components/plugins/PluginsList.vue';
 
 export default {
   name: 'PluginsView',
