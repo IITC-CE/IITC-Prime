@@ -1,4 +1,4 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 /**
  * ManagerService - a service for working with lib-iitc-manager.
@@ -27,7 +27,7 @@ export class ManagerService {
 
     // String literal is required: nativescript-worker-loader rewrites it into a
     // bundled worker chunk at build time.
-    this.worker = new Worker('./manager-worker.js');
+    this.worker = new Worker('./manager-worker.ts');
 
     this.worker.onmessage = msg => {
       const data = msg.data || {};
