@@ -1,6 +1,6 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
-import { Trace, TraceWriter } from '@nativescript/core';
+import { Trace } from '@nativescript/core';
 import store from './store';
 
 /**
@@ -47,8 +47,7 @@ function formatLogArguments(args) {
  * Factory function to create console method wrappers
  */
 function createConsoleWrapper(originalMethod, logType) {
-  return function () {
-    const args = Array.from(arguments);
+  return function (...args) {
     const message = formatLogArguments(args);
 
     // Call original method to maintain development visibility
@@ -93,7 +92,7 @@ export function initializeTracing() {
   // Create custom trace writer that will forward logs to our store
   const DebugConsoleTraceWriter = {
     write(message, category, type) {
-      let logType = 'debug';
+      let logType;
 
       switch (type) {
         case Trace.messageType.error:

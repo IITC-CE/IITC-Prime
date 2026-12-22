@@ -89,7 +89,7 @@ export default {
     disableListItemHighlight,
 
     loadLicenses() {
-      let licensesData = null;
+      let licensesData;
       try {
         const module = require('~/licenses.json');
         licensesData = module.default || module;

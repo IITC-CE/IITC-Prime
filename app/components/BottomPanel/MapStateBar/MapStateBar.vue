@@ -171,7 +171,8 @@ export default {
             const currentTranslation = this.bottomSheetRef.translationY || 0;
             const newTranslationY = this.bottomSheetRef.constrainY(currentTranslation + y);
 
-            // Update position
+            // The prop is the live sheet view, not a value owned by the parent
+            // eslint-disable-next-line vue/no-mutating-props
             this.bottomSheetRef.translationY = newTranslationY;
 
             // false: hiding the closed sheet under the iOS safe area would make it jump at the bottom

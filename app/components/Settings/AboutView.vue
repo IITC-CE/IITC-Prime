@@ -34,7 +34,6 @@
 <script>
 import { markRaw } from 'vue';
 import SettingsBase from './SettingsBase.vue';
-import SettingsSection from './components/SettingsSection.vue';
 import SettingsItem from './components/SettingsItem.vue';
 import * as appVersion from '@nativescript/appversion';
 import { getAppName } from '~/utils/platform/system';
@@ -44,7 +43,6 @@ export default {
 
   components: {
     SettingsBase: markRaw(SettingsBase),
-    SettingsSection: markRaw(SettingsSection),
     SettingsItem: markRaw(SettingsItem),
   },
 

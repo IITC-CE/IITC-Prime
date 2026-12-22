@@ -8,7 +8,7 @@
     :itemTemplateSelector="templateSelector"
     @loaded="onListLoaded"
   >
-    <template #default="{ item }">
+    <template #default>
       <Label text="Unknown item type" />
     </template>
 

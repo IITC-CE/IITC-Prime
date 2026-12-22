@@ -1,6 +1,6 @@
 const webpack = require('@nativescript/webpack');
 const TerserPlugin = require('terser-webpack-plugin');
-const { resolve, join } = require('path');
+const { resolve } = require('path');
 const { readFileSync } = require('fs');
 const { execSync } = require('child_process');
 const { fetchIitcFallbackCore } = require('./scripts/fetch-iitc-fallback-core');

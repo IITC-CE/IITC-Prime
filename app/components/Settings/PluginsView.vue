@@ -176,7 +176,7 @@ export default {
       }
 
       // Collect categories from plugins and mark new ones
-      Object.entries(this.allPlugins).forEach(([uid, plugin]) => {
+      Object.entries(this.allPlugins).forEach(([, plugin]) => {
         const category = plugin.category || 'Misc';
 
         if (!result[category]) {
