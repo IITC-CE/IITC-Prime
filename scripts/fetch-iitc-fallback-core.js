@@ -1,8 +1,8 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 /**
  * Fetches the IITC core userscript from the release channel, for bundling as an offline fallback
- * (see webpack.config.js and app/utils/manager/manager-worker.js).
+ * (see webpack.config.js and app/utils/manager/manager-worker.ts).
  *
  * Cached under node_modules/.cache so repeat local builds skip the network.
  *

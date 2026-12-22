@@ -50,7 +50,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['app/**', 'types/**'],
+    files: ['app/**/*.{ts,vue}', 'types/**'],
     rules: {
       // Left to the type checker, which knows the native globals
       'no-undef': 'off',
@@ -61,7 +61,7 @@ export default defineConfig(
     rules: { '@typescript-eslint/triple-slash-reference': 'off' },
   },
   {
-    files: ['*.{js,mjs,ts}', 'scripts/**', 'tests/**'],
+    files: ['*.{js,mjs,ts}', 'app/i18n/*.js', 'scripts/**', 'tests/**'],
     languageOptions: { globals: globals.node },
   },
   {

@@ -1,3 +1,5 @@
+// Not imported by the app: the @nativescript-community/l build hook reads it for the app name,
+// and it loads only .js and .json files
 const baseLocale = require('./en.default.json');
 
 const result = { ...baseLocale };

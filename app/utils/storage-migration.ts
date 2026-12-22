@@ -1,7 +1,7 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 // Versions up to 1.3.0 kept plugin and IITC code in the settings. Remove this module a few
-// releases later, with its call in the manager worker and the settings fallback in storage.js.
+// releases later, with its call in the manager worker and the settings fallback in storage.ts.
 
 import { ApplicationSettings, File } from '@nativescript/core';
 import { fileKeyPath, isFileKey } from '@/utils/storage';

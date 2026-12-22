@@ -62,7 +62,7 @@
     <style name="AppTheme" parent="AppThemeBase">
     </style>
 
-    <!-- M3 surface roles for the top app bar and search (utils/platform/material.js) -->
+    <!-- M3 surface roles for the top app bar and search (utils/platform/material.ts) -->
     <style name="AppTopBarOverlay" parent="">
         <item name="colorSurface">@color/ns_primary</item>
         <!-- The lifted app bar, a step below the search bar so the two stay apart -->

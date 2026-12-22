@@ -3,7 +3,7 @@
 /**
  * ManagerService - a service for working with lib-iitc-manager.
  *
- * Runs lib-iitc-manager on a background Worker (manager-worker.js) and exposes
+ * Runs lib-iitc-manager on a background Worker (manager-worker.ts) and exposes
  * the same async API. Heavy work (plugin parsing, update fetching) runs off the
  * UI thread.
  */
