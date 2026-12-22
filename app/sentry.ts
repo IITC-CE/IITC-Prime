@@ -1,15 +1,6 @@
 import { Application, Page, Trace, TraceErrorHandler } from '@nativescript/core';
 import * as Sentry from '@nativescript-community/sentry';
 
-declare const __SENTRY_DIST__: string;
-declare const __SENTRY_RELEASE__: string;
-declare const __SENTRY_ENVIRONMENT__: string;
-declare const __ENABLE_SENTRY__: boolean;
-declare const __SENTRY_PREFIX__: string;
-declare const __SENTRY_DSN_IOS__: string;
-declare const __SENTRY_DSN_ANDROID__: string;
-declare const NSError: any;
-
 let initialized = false;
 export function initSentry() {
   if (initialized || !__ENABLE_SENTRY__) return;

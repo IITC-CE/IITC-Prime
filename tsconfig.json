@@ -1,28 +1,27 @@
 {
-    "compilerOptions": {
-        "target": "es2017",
-        "module": "commonjs",
-        "declaration": true,
-        "removeComments": true,
-        "noLib": false,
-        "emitDecoratorMetadata": true,
-        "experimentalDecorators": true,
-        "skipLibCheck": true,
-        "lib": [
-          "es2017",
-          "dom"
-        ],
-        "sourceMap": true,
-        "pretty": true,
-        "allowUnreachableCode": false,
-        "allowUnusedLabels": false,
-        "noEmitHelpers": true,
-        "noEmitOnError": false,
-        "noImplicitAny": false,
-        "noImplicitReturns": true,
-        "noImplicitUseStrict": false,
-        "noFallthroughCasesInSwitch": true
+  "compilerOptions": {
+    "target": "ES2024",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2024", "DOM"],
+    "paths": {
+      "~/*": ["./app/*"],
+      "@/*": ["./app/*"],
+      // Packages that ship types but do not expose them to bundler resolution
+      "vuex": ["./node_modules/vuex/types/index.d.ts"],
+      "@modos189/nativescript-webview-x/vue": [
+        "./node_modules/@modos189/nativescript-webview-x/vue/index.d.ts"
+      ]
     },
-    "include": ["app/**/*"],
-    "compileOnSave": false
+    "allowJs": true,
+    "experimentalDecorators": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "sourceMap": true
+  },
+  "include": ["app/**/*", "types/**/*"]
 }

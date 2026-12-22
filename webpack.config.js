@@ -42,6 +42,9 @@ module.exports = env => {
   const SENTRY_RELEASE = isStoreBuild ? versionString : SENTRY_DIST;
 
   webpack.chainWebpack(config => {
+    // Types are checked by `npm run typecheck`
+    config.plugins.delete('ForkTsCheckerWebpackPlugin');
+
     config.plugin('DefinePlugin').tap(args => {
       Object.assign(args[0], {
         __SENTRY_DIST__: `'${SENTRY_DIST}'`,
