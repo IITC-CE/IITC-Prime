@@ -1,18 +1,18 @@
-// Copyright (C) 2025 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <Label :text="title" class="section-header" once="true" />
 </template>
 
-<script>
+<script lang="ts">
 export default {
   name: 'SettingsSection',
 
   props: {
     title: {
       type: String,
-      required: true
-    }
-  }
+      required: true,
+    },
+  },
 };
 </script>

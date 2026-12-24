@@ -1,4 +1,4 @@
-// Copyright (C) 2021-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <Frame>
@@ -81,7 +81,7 @@
   </Frame>
 </template>
 
-<script>
+<script lang="ts">
 import {
   AndroidApplication,
   Application,
@@ -99,11 +99,11 @@ import { parseAndroidInsets, setStatusBarForMapTheme } from '@/utils/platform/ui
 import { captureWarning } from '~/sentry';
 
 import { $navigateTo } from 'nativescript-vue';
-import AppWebView from './AppWebView';
-import ProgressBar from './ProgressBar';
+import AppWebView from './AppWebView.vue';
+import ProgressBar from './ProgressBar.vue';
 import BottomSheetPanel from './BottomPanel/BottomSheetPanel.vue';
 import MapStateBar from './BottomPanel/MapStateBar/MapStateBar.vue';
-import DebugConsole from './DebugConsole';
+import DebugConsole from './DebugConsole/index.vue';
 import AppButton from './base/AppButton.vue';
 import PluginsView from './Settings/PluginsView.vue';
 

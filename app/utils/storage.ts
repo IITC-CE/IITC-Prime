@@ -1,4 +1,4 @@
-// Copyright (C) 2021-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import {
   ApplicationSettings,
@@ -27,7 +27,7 @@ export const fileKeyPath = key => path.join(getFolder().path, key);
 const readRaw = key => {
   if (!isFileKey(key)) return ApplicationSettings.getString(key, null);
   const file = fileKeyPath(key);
-  // Settings fallback for a key storage-migration.js has not moved
+  // Settings fallback for a key storage-migration.ts has not moved
   return File.exists(file) ? readTextFile(file) : ApplicationSettings.getString(key, null);
 };
 

@@ -1,4 +1,4 @@
-// Copyright (C) 2024-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <GridLayout
@@ -41,10 +41,10 @@
   </GridLayout>
 </template>
 
-<script>
+<script lang="ts">
 import { mapState, mapActions } from 'vuex';
-import PortalStatusView from './PortalStatusView';
-import MapStatusView from './MapStatusView';
+import PortalStatusView from './PortalStatusView.vue';
+import MapStatusView from './MapStatusView.vue';
 import { VelocityTracker } from '@nativescript-community/ui-persistent-bottomsheet/VelocityTracker';
 import { drawOverPadding, pressFeedback } from '@/utils/platform/ui';
 
@@ -171,7 +171,8 @@ export default {
             const currentTranslation = this.bottomSheetRef.translationY || 0;
             const newTranslationY = this.bottomSheetRef.constrainY(currentTranslation + y);
 
-            // Update position
+            // The prop is the live sheet view, not a value owned by the parent
+            // eslint-disable-next-line vue/no-mutating-props
             this.bottomSheetRef.translationY = newTranslationY;
 
             // false: hiding the closed sheet under the iOS safe area would make it jump at the bottom

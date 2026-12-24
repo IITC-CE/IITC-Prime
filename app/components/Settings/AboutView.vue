@@ -1,4 +1,4 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <SettingsBase :title="$L('about.title')">
@@ -31,11 +31,10 @@
   </SettingsBase>
 </template>
 
-<script>
+<script lang="ts">
 import { markRaw } from 'vue';
-import SettingsBase from './SettingsBase';
-import SettingsSection from './components/SettingsSection';
-import SettingsItem from './components/SettingsItem';
+import SettingsBase from './SettingsBase.vue';
+import SettingsItem from './components/SettingsItem.vue';
 import * as appVersion from '@nativescript/appversion';
 import { getAppName } from '~/utils/platform/system';
 
@@ -44,7 +43,6 @@ export default {
 
   components: {
     SettingsBase: markRaw(SettingsBase),
-    SettingsSection: markRaw(SettingsSection),
     SettingsItem: markRaw(SettingsItem),
   },
 

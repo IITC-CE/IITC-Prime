@@ -1,4 +1,4 @@
-// Copyright (C) 2021-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <SettingsBase :title="$L('settings.title')">
@@ -108,18 +108,18 @@
   </SettingsBase>
 </template>
 
-<script>
+<script lang="ts">
 import { mapGetters, mapActions } from 'vuex';
 import { markRaw } from 'vue';
 
-import SettingsBase from './SettingsBase';
-import SettingsSection from './components/SettingsSection';
-import SettingsItem from './components/SettingsItem';
-import PluginsView from './PluginsView';
-import UpdateChannelView from './UpdateChannelView';
-import AboutView from './AboutView';
-import LicensesView from './LicensesView';
-import BackupView from './BackupView';
+import SettingsBase from './SettingsBase.vue';
+import SettingsSection from './components/SettingsSection.vue';
+import SettingsItem from './components/SettingsItem.vue';
+import PluginsView from './PluginsView.vue';
+import UpdateChannelView from './UpdateChannelView.vue';
+import AboutView from './AboutView.vue';
+import LicensesView from './LicensesView.vue';
+import BackupView from './BackupView.vue';
 import { clearWebViewCookies } from '~/utils/webview/cookie-manager';
 import { confirm, alert } from '~/utils/dialogs';
 import { goBack } from '~/utils/platform/navigation';

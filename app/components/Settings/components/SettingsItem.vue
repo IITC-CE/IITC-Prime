@@ -1,4 +1,4 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <GridLayout
@@ -65,7 +65,7 @@
   </GridLayout>
 </template>
 
-<script>
+<script lang="ts">
 import { $navigateTo } from 'nativescript-vue';
 import { Utils, isIOS } from '@nativescript/core';
 import AppSwitch from '@/components/base/AppSwitch.vue';

@@ -1,4 +1,4 @@
-// Copyright (C) 2021-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <progress
@@ -8,7 +8,7 @@
   ></progress>
 </template>
 
-<script>
+<script lang="ts">
 export default {
   data() {
     return {

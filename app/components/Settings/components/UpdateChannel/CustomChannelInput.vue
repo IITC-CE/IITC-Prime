@@ -1,4 +1,4 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <StackLayout>
@@ -39,7 +39,7 @@
   </StackLayout>
 </template>
 
-<script>
+<script lang="ts">
 import { mapActions, mapGetters } from 'vuex';
 import { checkCustomChannelUrl } from 'lib-iitc-manager';
 import { fixTextInputColors, pressFeedback } from '@/utils/platform/ui';

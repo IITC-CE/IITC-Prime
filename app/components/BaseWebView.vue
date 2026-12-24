@@ -1,4 +1,4 @@
-// Copyright (C) 2024-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <WebViewX
@@ -17,7 +17,7 @@
   />
 </template>
 
-<script>
+<script lang="ts">
 import { isAndroid } from '@nativescript/core';
 import { applyWebViewSettings } from '@/utils/webview/webview-settings';
 import { isMainWebViewUrlAllowed, popupUrlTarget } from '@/utils/url-config';

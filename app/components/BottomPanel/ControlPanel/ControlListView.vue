@@ -1,4 +1,4 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <CollectionView
@@ -8,7 +8,7 @@
     :itemTemplateSelector="templateSelector"
     @loaded="onListLoaded"
   >
-    <template #default="{ item }">
+    <template #default>
       <Label text="Unknown item type" />
     </template>
 
@@ -244,14 +244,14 @@
   </CollectionView>
 </template>
 
-<script>
+<script lang="ts">
 import SelectField from '@/components/base/SelectField.vue';
 import AppSwitch from '@/components/base/AppSwitch.vue';
 import { $navigateTo } from 'nativescript-vue';
 import { isIOS } from '@nativescript/core';
 import { iconPressFeedback, pressFeedback, switchRowFeedback } from '@/utils/platform/ui';
-import SettingsView from '@/components/Settings/SettingsView';
-import PluginsView from '@/components/Settings/PluginsView';
+import SettingsView from '@/components/Settings/SettingsView.vue';
+import PluginsView from '@/components/Settings/PluginsView.vue';
 
 // iOS joins the cells of a row into one card, Android keeps a gap between them
 const cellColumns = count =>

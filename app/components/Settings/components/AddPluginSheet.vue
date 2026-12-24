@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <StackLayout
@@ -52,7 +52,7 @@
   </StackLayout>
 </template>
 
-<script>
+<script lang="ts">
 import { Color, Utils, isAndroid, isIOS } from '@nativescript/core';
 import {
   closeSheet,

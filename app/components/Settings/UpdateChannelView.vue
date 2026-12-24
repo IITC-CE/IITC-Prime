@@ -1,4 +1,4 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <SettingsBase
@@ -64,17 +64,17 @@
   </SettingsBase>
 </template>
 
-<script>
+<script lang="ts">
 import { mapActions, mapGetters } from 'vuex';
 import { markRaw } from 'vue';
 import { statusErrorText } from '@/utils/manager/error-text';
 import AppButton from '@/components/base/AppButton.vue';
-import SettingsBase from './SettingsBase';
-import SettingsSection from './components/SettingsSection';
-import UpdateChannelSelector from './components/UpdateChannel/UpdateChannelSelector';
-import CustomChannelInput from './components/UpdateChannel/CustomChannelInput';
-import UpdateIntervalSelector from './components/UpdateChannel/UpdateIntervalSelector';
-import ExternalPluginsIntervalSelector from './components/UpdateChannel/ExternalPluginsIntervalSelector';
+import SettingsBase from './SettingsBase.vue';
+import SettingsSection from './components/SettingsSection.vue';
+import UpdateChannelSelector from './components/UpdateChannel/UpdateChannelSelector.vue';
+import CustomChannelInput from './components/UpdateChannel/CustomChannelInput.vue';
+import UpdateIntervalSelector from './components/UpdateChannel/UpdateIntervalSelector.vue';
+import ExternalPluginsIntervalSelector from './components/UpdateChannel/ExternalPluginsIntervalSelector.vue';
 
 export default {
   name: 'UpdateChannelView',

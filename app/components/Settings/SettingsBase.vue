@@ -1,4 +1,4 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <Page
@@ -70,7 +70,7 @@
   </Page>
 </template>
 
-<script>
+<script lang="ts">
 import { isAndroid } from '@nativescript/core';
 import { attachBackHandler, detachBackHandler, goBack } from '@/utils/platform/navigation';
 import {

@@ -1,4 +1,4 @@
-// Copyright (C) 2021-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { createApp, registerElement } from 'nativescript-vue';
 import { Application, Utils, isAndroid } from '@nativescript/core';
@@ -16,7 +16,7 @@ import { install as installPersistentBottomSheet } from '@nativescript-community
 import PersistentBottomSheetPlugin from '@nativescript-community/ui-persistent-bottomsheet/vue3';
 import { initSentry, setupVueErrorHandler } from './sentry';
 
-import Main from '~/components/Main';
+import Main from '~/components/Main.vue';
 import store from './store';
 import { initializeTracing } from './app-trace';
 import { getStatusBarHeight } from '@/utils/platform/ui';

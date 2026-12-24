@@ -1,4 +1,4 @@
-// Copyright (C) 2025 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 <template>
   <StackLayout class="update-interval-container">
@@ -15,8 +15,8 @@
   </StackLayout>
 </template>
 
-<script>
-import SelectField from '@/components/base/SelectField';
+<script lang="ts">
+import SelectField from '@/components/base/SelectField.vue';
 
 export default {
   name: 'UpdateIntervalSelector',
