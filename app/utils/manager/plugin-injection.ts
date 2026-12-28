@@ -1,7 +1,9 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 // Ordering rules for userscripts run in the IITC page: the run-once guard written
 // around each script and the order of document-start registrations.
+
+import type { EnabledPluginScript, RegisteredPluginScript } from './types';
 
 // Per-document map of uids already run; AppWebView reads it to skip re-injecting.
 export const PLUGINS_INJECTED_MAP = '__iitcInjected';
@@ -10,7 +12,11 @@ export const PLUGINS_INJECTED_MAP = '__iitcInjected';
 // it twice. A script wrapped with GM bindings calls window.__iitc_gm__ before its body;
 // without the GM API it stays unclaimed, and the load-finished fallback runs it later.
 // Block-wrapping is safe - injected code is always an IIFE/expression.
-export function wrapWithInjectedGuard(uid, code, { needsGmApi }) {
+export function wrapWithInjectedGuard(
+  uid: string,
+  code: string,
+  { needsGmApi }: { needsGmApi: boolean }
+): string {
   const key = JSON.stringify(uid);
   const map = `window.${PLUGINS_INJECTED_MAP}`;
   const gmReady = needsGmApi ? "&&typeof window.__iitc_gm__==='function'" : '';
@@ -18,7 +24,7 @@ export function wrapWithInjectedGuard(uid, code, { needsGmApi }) {
 }
 
 // FNV-1a over UTF-16 code units: tells a changed script from an unchanged one.
-export function scriptHash(code) {
+export function scriptHash(code: string): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < code.length; i++) {
     hash ^= code.charCodeAt(i);
@@ -32,7 +38,10 @@ export function scriptHash(code) {
 // difference is removed from the last one back, then added again in order. A page
 // that loads mid-way gets a prefix of the list, never the GM API after the scripts
 // that call it.
-export function planPluginRegistration(registered, next) {
+export function planPluginRegistration(
+  registered: RegisteredPluginScript[],
+  next: EnabledPluginScript[]
+): { remove: string[]; add: EnabledPluginScript[] } {
   let kept = 0;
   while (
     kept < registered.length &&

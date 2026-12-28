@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 // Plugin icons as small PNGs in the temp folder. An icon may be an image of any size, and a list
 // decodes one per row: drawn as is, an 8000x8000 PNG takes 256 MB in every row that shows it.
@@ -21,13 +21,13 @@ const MAX_SVG_BYTES = 5 * 1024 * 1024;
 
 const folder = knownFolders.temp().getFolder('icon-cache');
 // src -> thumbnail path, or null if it cannot be decoded
-const ready = new Map();
-const pending = new Map();
+const ready = new Map<string, string | null>();
+const pending = new Map<string, Promise<string | null>>();
 // src -> time of the failed download
-const failed = new Map();
+const failed = new Map<string, number>();
 
 // Two 32-bit hashes, so that thousands of icons don't collide
-const hash = text => {
+const hash = (text: string): string => {
   let a = 0x811c9dc5;
   let b = 0;
   for (let i = 0; i < text.length; i++) {
@@ -38,29 +38,29 @@ const hash = text => {
   return (a >>> 0).toString(36) + (b >>> 0).toString(36);
 };
 
-const thumbnailPath = src => path.join(folder.path, `${hash(src)}.png`);
+const thumbnailPath = (src: string): string => path.join(folder.path, `${hash(src)}.png`);
 
-const isSvgUrl = url => /\.svg$/i.test(url.split(/[?#]/)[0]);
+const isSvgUrl = (url: string): boolean => /\.svg$/i.test(url.split(/[?#]/)[0]);
 
-const resolveLocal = src =>
+const resolveLocal = (src: string): string =>
   src.startsWith('~/') ? path.join(knownFolders.currentApp().path, src.slice(2)) : src;
 
 // SVG markup in a file, or null
-const readSvg = filePath => {
+const readSvg = (filePath: string): string | null => {
   const file = File.fromPath(filePath);
   if (file.size > MAX_SVG_BYTES) return null;
   const text = file.readTextSync();
   return /<svg[\s>]/i.test(text) ? text : null;
 };
 
-const fromFile = (filePath, dest, forceSvg) => {
+const fromFile = (filePath: string, dest: string, forceSvg: boolean): boolean => {
   if (!forceSvg && writeRasterThumbnail(filePath, dest, ICON_SIZE)) return true;
   // Also an SVG served without the extension
   const svg = readSvg(filePath);
   return !!svg && writeSvgThumbnail(svg, dest, ICON_SIZE);
 };
 
-const createThumbnail = async src => {
+const createThumbnail = async (src: string): Promise<string | null> => {
   const dest = thumbnailPath(src);
 
   if (src.startsWith('data:')) {
@@ -97,11 +97,11 @@ const createThumbnail = async src => {
 
 /**
  * Thumbnail of a plugin icon if it is already made.
- * @param {string} src URL, data URI or app path (`~/...`)
- * @returns {string|null|undefined} The PNG path, null if the icon cannot be shown now, undefined if
+ * @param src URL, data URI or app path (`~/...`)
+ * @returns The PNG path, null if the icon cannot be shown now, undefined if
  *   it has not been made yet
  */
-export const getIcon = src => {
+export const getIcon = (src: string): string | null | undefined => {
   if (ready.has(src)) return ready.get(src);
   if (Date.now() - (failed.get(src) ?? -Infinity) < RETRY_DELAY) return null;
   const file = thumbnailPath(src);
@@ -114,10 +114,9 @@ export const getIcon = src => {
 
 /**
  * Makes the thumbnail of a plugin icon once, however many rows ask for it.
- * @param {string} src
- * @returns {Promise<string|null>} The PNG path, or null if the icon cannot be shown
+ * @returns The PNG path, or null if the icon cannot be shown
  */
-export const loadIcon = src => {
+export const loadIcon = (src: string): Promise<string | null> => {
   const known = getIcon(src);
   if (known !== undefined) return Promise.resolve(known);
   if (!pending.has(src)) {
@@ -128,7 +127,7 @@ export const loadIcon = src => {
           return file;
         },
         // Retried later: a download fails offline and works once online
-        error => {
+        (error): null => {
           console.error('Failed to load plugin icon:', error);
           failed.set(src, Date.now());
           return null;

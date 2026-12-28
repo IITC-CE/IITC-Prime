@@ -1,15 +1,34 @@
-// Copyright (C) 2021-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
-import { Application, Color, Frame, Utils, isAndroid, isIOS } from '@nativescript/core';
+import {
+  Application,
+  Color,
+  Frame,
+  Utils,
+  isAndroid,
+  isIOS,
+  type AndroidOverflowInsetData,
+  type EditableTextBase,
+  type EventData,
+  type ItemEventData,
+  type Page,
+  type TouchGestureEventData,
+  type View,
+} from '@nativescript/core';
+import type { VueBottomSheetOptions } from '@nativescript-community/ui-material-bottomsheet/vue3';
+import type { Component, ComponentPublicInstance } from 'nativescript-vue';
+
+export interface ViewEventData extends EventData {
+  object: View;
+}
 
 // $accent in app.scss
 export const ACCENT_COLOR = '#26a69a';
 
 /**
  * Get status bar height in DIP (Android only, fallback for when insets not yet dispatched)
- * @returns {number}
  */
-export const getStatusBarHeight = () => {
+export const getStatusBarHeight = (): number => {
   if (!isAndroid) return 0;
   const activity = Application.android.foregroundActivity || Application.android.startActivity;
   if (!activity) return 0;
@@ -22,9 +41,8 @@ export const getStatusBarHeight = () => {
 
 /**
  * Get navigation bar height in DIP (Android only, fallback for when insets not yet dispatched)
- * @returns {number}
  */
-export const getNavigationBarHeight = () => {
+export const getNavigationBarHeight = (): number => {
   if (!isAndroid) return 0;
   const activity = Application.android.foregroundActivity || Application.android.startActivity;
   if (!activity) return 0;
@@ -40,9 +58,9 @@ export const getNavigationBarHeight = () => {
 /**
  * Set status bar icon contrast for content shown over the map.
  * The nav bar overlays the dark panel and is left untouched.
- * @param {boolean} isDark - Whether the underlying content is dark (use light icons)
+ * @param isDark - Whether the underlying content is dark (use light icons)
  */
-export const setStatusBarForMapTheme = isDark => {
+export const setStatusBarForMapTheme = (isDark: boolean): void => {
   if (isAndroid) {
     const activity = Application.android.foregroundActivity || Application.android.startActivity;
     const window = activity?.getWindow();
@@ -53,7 +71,9 @@ export const setStatusBarForMapTheme = isDark => {
     );
     controller.setAppearanceLightStatusBars(!isDark);
   } else if (isIOS) {
-    const page = Frame.topmost()?.currentPage;
+    // updateStatusBar is missing from the core typings
+    const page: (Page & { updateStatusBar?: () => void }) | undefined =
+      Frame.topmost()?.currentPage;
     if (!page) return;
     page.statusBarStyle = isDark ? 'light' : 'dark';
     // Setting the property doesn't invalidate the status bar appearance; force it.
@@ -61,36 +81,58 @@ export const setStatusBarForMapTheme = isDark => {
   }
 };
 
-let SearchResultsUpdater;
+export interface IosSearchOptions {
+  hint: string;
+  text: string;
+  onTextChange: (text: string) => void;
+  onActiveChange: (active: boolean) => void;
+}
+
+type SearchUpdater = NSObject &
+  UISearchResultsUpdating &
+  UISearchControllerDelegate & {
+    dismissing?: boolean;
+    onTextChange?: IosSearchOptions['onTextChange'];
+    onActiveChange?: IosSearchOptions['onActiveChange'];
+  };
+
+export interface IosSearch {
+  controller: UISearchController;
+  updater: NSObject;
+}
+
+let SearchResultsUpdater: { new: () => SearchUpdater } | undefined;
 
 /**
  * Attach a native UISearchController to a page's navigation item (iOS only).
  * The caller must keep the returned object: the controller holds the updater weakly.
- * @param {object} page - NativeScript Page
- * @param {{ hint: string, text: string, onTextChange: (text: string) => void,
- *   onActiveChange: (active: boolean) => void }} options
- * @returns {{ controller: UISearchController, updater: NSObject } | null}
  */
-export const attachIosSearchController = (page, { hint, text, onTextChange, onActiveChange }) => {
+export const attachIosSearchController = (
+  page: Page,
+  { hint, text, onTextChange, onActiveChange }: IosSearchOptions
+): IosSearch | null => {
   if (!isIOS || !page?.ios) return null;
 
   if (!SearchResultsUpdater) {
     SearchResultsUpdater = NSObject.extend(
       {
-        updateSearchResultsForSearchController(controller) {
+        updateSearchResultsForSearchController(
+          this: SearchUpdater,
+          controller: UISearchController
+        ) {
           const text = controller.searchBar.text || '';
           // The dismissal clears the text; that waits for didDismissSearchController
           if (this.dismissing) return;
           this.onTextChange?.(text);
         },
-        willPresentSearchController() {
+        willPresentSearchController(this: SearchUpdater) {
           this.onActiveChange?.(true);
         },
-        willDismissSearchController() {
+        willDismissSearchController(this: SearchUpdater) {
           this.dismissing = true;
         },
         // The page goes back to its full list once the search is gone, not under its animation
-        didDismissSearchController(controller) {
+        didDismissSearchController(this: SearchUpdater, controller: UISearchController) {
           this.dismissing = false;
           this.onTextChange?.(controller.searchBar.text || '');
           this.onActiveChange?.(false);
@@ -118,7 +160,7 @@ export const attachIosSearchController = (page, { hint, text, onTextChange, onAc
     controller.searchBar.tintColor = new Color(ACCENT_COLOR).ios;
   }
 
-  const navigationItem = page.ios.navigationItem;
+  const navigationItem: UINavigationItem = page.ios.navigationItem;
   navigationItem.searchController = controller;
   navigationItem.hidesSearchBarWhenScrolling = false;
   // Automatic placement on iOS 26 moves the field from under the title to the toolbar after the
@@ -136,10 +178,9 @@ export const attachIosSearchController = (page, { hint, text, onTextChange, onAc
 /**
  * Style the navigation bar of a settings page (iOS only). The bar stays dark: the app is always
  * dark, while the bar would otherwise follow the system light mode.
- * @param {object} page - NativeScript Page
  */
-export const styleIosNavigationBar = page => {
-  const navBar = page?.frame?.ios?.controller?.navigationBar;
+export const styleIosNavigationBar = (page: Page): void => {
+  const navBar: UINavigationBar | undefined = page?.frame?.ios?.controller?.navigationBar;
   if (!navBar) return;
   navBar.overrideUserInterfaceStyle = UIUserInterfaceStyle.Dark;
 
@@ -147,7 +188,7 @@ export const styleIosNavigationBar = page => {
   // on Android. The back button keeps the color of its chevron, which follows the bar's tint.
   // ActionBar resets that tint on every update but keeps the appearance.
   if (Utils.SDK_VERSION < 26) {
-    const textColor = color =>
+    const textColor = (color: string) =>
       NSDictionary.dictionaryWithObjectForKey(new Color(color).ios, NSForegroundColorAttributeName);
     const buttons = UIBarButtonItemAppearance.alloc().initWithStyle(UIBarButtonItemStyle.Plain);
     buttons.normal.titleTextAttributes = textColor(ACCENT_COLOR);
@@ -165,14 +206,14 @@ export const styleIosNavigationBar = page => {
 /**
  * How much taller lines of these font sizes get at the system font size than at 100%, for fixed
  * row heights. Android only: iOS labels ignore the text size setting.
- * @param {...number} fontSizes - one entry per line of text
- * @returns {number} extra height in DIP
+ * @param fontSizes - one entry per line of text
+ * @returns extra height in DIP
  */
-export const textScaleExtraHeight = (...fontSizes) => {
+export const textScaleExtraHeight = (...fontSizes: number[]): number => {
   if (!isAndroid) return 0;
   const metrics = Utils.android.getApplicationContext().getResources().getDisplayMetrics();
   const paint = new android.graphics.Paint();
-  const lineHeight = px => {
+  const lineHeight = (px: number) => {
     paint.setTextSize(px);
     const fm = paint.getFontMetrics();
     // NativeScript labels draw without font padding
@@ -195,9 +236,9 @@ export const textScaleExtraHeight = (...fontSizes) => {
  * Enable edge-to-edge scrolling for a ListView or CollectionView on Android.
  * Allows items to draw behind the navigation bar while scrolling.
  * Call from the `@loaded` event handler of the list component.
- * @param {object} listView - The NativeScript ListView/CollectionView instance (args.object)
+ * @param listView - The NativeScript ListView/CollectionView instance (args.object)
  */
-export const enableListEdgeToEdge = listView => {
+export const enableListEdgeToEdge = (listView: View): void => {
   if (isAndroid && listView?.android) {
     listView.android.setClipToPadding(false);
   }
@@ -206,9 +247,8 @@ export const enableListEdgeToEdge = listView => {
 /**
  * Loaded handler for a layout whose children are moved into its padding by a transform: Android
  * clips them at the padding edge, iOS doesn't.
- * @param {object} args - NativeScript loaded event args
  */
-export const drawOverPadding = args => {
+export const drawOverPadding = (args: ViewEventData): void => {
   if (isAndroid) {
     args.object.nativeViewProtected.setClipToPadding(false);
   }
@@ -218,9 +258,8 @@ export const drawOverPadding = args => {
  * Disable iOS UITableViewCell selection highlight on list items.
  * On iOS, cells flash white on tap by default (UITableViewCellSelectionStyleDefault).
  * Call from the `@itemLoading` event handler of the ListView.
- * @param {object} args - NativeScript itemLoading event args
  */
-export const disableListItemHighlight = args => {
+export const disableListItemHighlight = (args: ItemEventData): void => {
   if (isIOS && args.ios) {
     args.ios.selectionStyle = 0; // UITableViewCellSelectionStyleNone
   }
@@ -229,9 +268,8 @@ export const disableListItemHighlight = args => {
 /**
  * Loaded handler for a ListView whose rows draw their own lines: a table keeps a pixel under
  * each row for its separator, even a transparent one.
- * @param {object} args - NativeScript loaded event args
  */
-export const hideListSeparators = args => {
+export const hideListSeparators = (args: ViewEventData): void => {
   if (isIOS) {
     args.object.nativeViewProtected.separatorStyle = UITableViewCellSeparatorStyle.None;
   }
@@ -240,8 +278,12 @@ export const hideListSeparators = args => {
 // UIKit drops a cell's highlight once the touch turns into a scroll or a drag
 const TOUCH_SLOP = 10;
 
-const highlightOnTouch = args => {
-  const view = args.object;
+interface TouchedView extends View {
+  _touchStart?: { x: number; y: number };
+}
+
+const highlightOnTouch = (args: TouchGestureEventData) => {
+  const view: TouchedView = args.object;
   if (args.action === 'down') {
     view._touchStart = { x: args.getX(), y: args.getY() };
     view.addPseudoClass('highlighted');
@@ -254,19 +296,22 @@ const highlightOnTouch = args => {
   }
 };
 
-const themeDrawable = (view, attr) => {
-  const attrs = Array.create('int', 1);
+const themeDrawable = (view: android.view.View, attr: number) => {
+  const attrs: androidNative.Array<number> = Array.create('int', 1);
   attrs[0] = attr;
   const values = view.getContext().obtainStyledAttributes(attrs);
-  const drawable = values.getDrawable(0);
+  const drawable = values.getDrawable(0) as android.graphics.drawable.RippleDrawable;
   values.recycle();
   return drawable;
 };
 
-const addRipple = args => {
-  const view = args.object.nativeViewProtected;
+const addRipple = (args: ViewEventData) => {
+  const view: android.view.View = args.object.nativeViewProtected;
   if (view.getForeground()) return;
-  const layers = Array.create(android.graphics.drawable.Drawable, 1);
+  const layers: androidNative.Array<android.graphics.drawable.LayerDrawable> = Array.create(
+    android.graphics.drawable.Drawable,
+    1
+  );
   layers[0] = themeDrawable(view, android.R.attr.selectableItemBackground);
   // Shaped by fitRipple: before Android 13 the outline clips only when all corners are equal
   const mask = new android.graphics.drawable.GradientDrawable();
@@ -278,10 +323,10 @@ const addRipple = args => {
 
 // Keeps the ripple inside the corners and off the borders, such as the gap between list rows.
 // Set on each touch: a list reuses rows with other classes
-const fitRipple = args => {
+const fitRipple = (args: TouchGestureEventData) => {
   if (args.action !== 'down') return;
-  const view = args.object;
-  const layers = view.nativeViewProtected.getForeground();
+  const view: View = args.object;
+  const layers: android.graphics.drawable.LayerDrawable = view.nativeViewProtected.getForeground();
   const px = Math.round;
   layers.setLayerInset(
     0,
@@ -291,7 +336,7 @@ const fitRipple = args => {
     px(view.effectiveBorderBottomWidth)
   );
   const bg = view.style.backgroundInternal;
-  const radii = Array.create('float', 8);
+  const radii: androidNative.Array<number> = Array.create('float', 8);
   [
     bg.borderTopLeftRadius,
     bg.borderTopRightRadius,
@@ -300,7 +345,11 @@ const fitRipple = args => {
   ].forEach((radius, i) => {
     radii[2 * i] = radii[2 * i + 1] = radius;
   });
-  layers.getDrawable(0).findDrawableByLayerId(android.R.id.mask).setCornerRadii(radii);
+  (
+    (layers.getDrawable(0) as android.graphics.drawable.LayerDrawable).findDrawableByLayerId(
+      android.R.id.mask
+    ) as android.graphics.drawable.GradientDrawable
+  ).setCornerRadii(radii);
   // The insets apply when the bounds change
   const bounds = layers.copyBounds();
   layers.setBounds(0, 0, 0, 0);
@@ -317,8 +366,8 @@ export const pressFeedback = isIOS
   : { loaded: addRipple, touch: fitRipple };
 
 // Material icon button: a 40dp circle around the icon
-const addIconRipple = args => {
-  const view = args.object.nativeViewProtected;
+const addIconRipple = (args: ViewEventData) => {
+  const view: android.view.View = args.object.nativeViewProtected;
   if (view.getForeground()) return;
   const ripple = themeDrawable(view, android.R.attr.selectableItemBackgroundBorderless);
   ripple.setRadius(Utils.layout.toDevicePixels(20));
@@ -326,9 +375,9 @@ const addIconRipple = args => {
 };
 
 // The first and last cells are padded, so their icon is off the cell's center
-const centerIconRipple = args => {
+const centerIconRipple = (args: TouchGestureEventData) => {
   if (args.action !== 'down') return;
-  const view = args.object.nativeViewProtected;
+  const view: android.view.View = args.object.nativeViewProtected;
   view
     .getForeground()
     .setHotspotBounds(
@@ -354,32 +403,47 @@ export const iconPressFeedback = isIOS
  */
 export const switchRowFeedback = isIOS ? {} : pressFeedback;
 
+interface TextInputEventData extends EventData {
+  object: EditableTextBase;
+}
+
 /**
  * Fix text input colors for system dark mode.
  * Use as @loaded handler on TextField/TextView components.
- * @param {object} args - NativeScript loaded event args
  */
-export const fixTextInputColors = args => {
+export const fixTextInputColors = (args: TextInputEventData): void => {
   const view = args.object;
-  const { Color: NSColor } = require('@nativescript/core');
+  const { Color: NSColor }: typeof import('@nativescript/core') = require('@nativescript/core');
   view.style.color = new NSColor('#ffffff');
   view.style.placeholderColor = new NSColor('#71a0a6');
   if (isAndroid && view.nativeViewProtected) {
     // Center text vertically for single-line appearance
-    const nativeView = view.nativeViewProtected;
+    const nativeView: android.widget.TextView = view.nativeViewProtected;
     const gravity = nativeView.getGravity();
     const horizontalGravity = gravity & android.view.Gravity.HORIZONTAL_GRAVITY_MASK;
     nativeView.setGravity(horizontalGravity | android.view.Gravity.CENTER_VERTICAL);
   }
 };
 
+export type AndroidInset = NonNullable<AndroidOverflowInsetData['inset']>;
+
+export interface AndroidInsetEventData extends EventData {
+  inset: AndroidInset;
+}
+
+export interface ScreenInsets {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
 /**
  * Parse Android window insets into DIP values including display cutouts
- * @param {object} inset - NativeScript inset object from @androidOverflowInset
- * @returns {{ top: number, bottom: number, left: number, right: number }}
+ * @param inset - NativeScript inset object from @androidOverflowInset
  */
-export const parseAndroidInsets = inset => {
-  const toDIP = px => Utils.layout.toDeviceIndependentPixels(px);
+export const parseAndroidInsets = (inset: AndroidInset): ScreenInsets => {
+  const toDIP = (px: number) => Utils.layout.toDeviceIndependentPixels(px);
   return {
     top: toDIP(inset.top ?? 0),
     bottom: toDIP(inset.bottom ?? 0),
@@ -389,17 +453,22 @@ export const parseAndroidInsets = inset => {
   };
 };
 
+export interface BottomSheetInsetRefs {
+  coordinator: androidx.coordinatorlayout.widget.CoordinatorLayout;
+  designBottomSheet: android.widget.FrameLayout;
+  nativeView: android.view.View;
+  insetTop?: number;
+  limitHeight?: () => void;
+}
+
 /**
  * Collect the native view references needed for bottom sheet inset handling on Android 15+.
  * Returns null on API < 35 or when the expected hierarchy is not present.
  *
  * View hierarchy inside BottomSheetDialogFragment:
  *   StackLayout  ->  design_bottom_sheet (FrameLayout)  ->  CoordinatorLayout
- *
- * @param {object} args - NativeScript @loaded event args
- * @returns {{ coordinator: object, designBottomSheet: object, nativeView: object } | null}
  */
-export const getBottomSheetInsetRefs = args => {
+export const getBottomSheetInsetRefs = (args: ViewEventData): BottomSheetInsetRefs | null => {
   if (!isAndroid || android.os.Build.VERSION.SDK_INT < 35) return null;
   const nativeView = args.object.android;
   if (!nativeView) return null;
@@ -411,7 +480,7 @@ export const getBottomSheetInsetRefs = args => {
 
 // BottomSheetBehavior lays a sheet taller than the space under the status bar out below it at
 // full height, so the bottom of the sheet goes off screen
-const limitBottomSheetHeight = (refs, insetTop) => {
+const limitBottomSheetHeight = (refs: BottomSheetInsetRefs, insetTop: number) => {
   refs.insetTop = insetTop;
   if (!refs.limitHeight) {
     const sheet = refs.designBottomSheet;
@@ -446,12 +515,15 @@ const limitBottomSheetHeight = (refs, insetTop) => {
  *   coordinator (not design_bottom_sheet) avoids conflicting with BottomSheetBehavior which
  *   owns design_bottom_sheet.translationY.
  *
- * @param {object} args - NativeScript @androidOverflowInset event args
- * @param {{ coordinator, designBottomSheet, nativeView } | null} refs - from getBottomSheetInsetRefs
- * @param {{ translateForIme?: boolean }} [options]
- * @returns {number | null} bottom padding in DIP, for a Vue binding
+ * @param args - NativeScript @androidOverflowInset event args
+ * @param refs - from getBottomSheetInsetRefs
+ * @returns bottom padding in DIP, for a Vue binding
  */
-export const applyBottomSheetInsets = (args, refs, options = {}) => {
+export const applyBottomSheetInsets = (
+  args: AndroidInsetEventData,
+  refs: BottomSheetInsetRefs | null | undefined,
+  options: { translateForIme?: boolean } = {}
+): number | null => {
   if (!isAndroid || !refs || android.os.Build.VERSION.SDK_INT < 35) return null;
 
   // Prevent inner views from auto-applying insets on top of ours.
@@ -473,7 +545,8 @@ export const applyBottomSheetInsets = (args, refs, options = {}) => {
   // does not bleed behind camera notches or side nav bars.
   const padLeftPx = Math.max(args.inset.left ?? 0, args.inset.cutoutLeft ?? 0);
   const padRightPx = Math.max(args.inset.right ?? 0, args.inset.cutoutRight ?? 0);
-  const lp = refs.designBottomSheet.getLayoutParams();
+  const lp =
+    refs.designBottomSheet.getLayoutParams() as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams | null;
   if (lp) {
     lp.leftMargin = padLeftPx;
     lp.rightMargin = padRightPx;
@@ -495,15 +568,21 @@ const ANDROID_SHEET_OPTIONS = {
   skipCollapsedState: true,
 };
 
+export interface SheetOptions {
+  props?: Record<string, unknown>;
+  android?: Omit<VueBottomSheetOptions, 'props'>;
+}
+
 /**
  * Show a sheet: a system page sheet on iOS, a BottomSheetDialogFragment on Android.
  * The component calls closeSheet to return a result; a sheet swiped away resolves undefined.
- * @param {object} vm - the calling component
- * @param {object} component
- * @param {{ props?: object, android?: object }} [options] - android: more $showBottomSheet options
- * @returns {Promise<any>}
+ * @param vm - the calling component
  */
-export const showSheet = async (vm, component, { props, android } = {}) => {
+export const showSheet = async <Result = unknown>(
+  vm: ComponentPublicInstance,
+  component: Component,
+  { props, android }: SheetOptions = {}
+): Promise<Result | undefined> => {
   if (isIOS) {
     // A page with an active search is presenting its UISearchController and refuses a second
     // presentation; its frame shows the sheet over the search instead
@@ -513,7 +592,8 @@ export const showSheet = async (vm, component, { props, android } = {}) => {
       props,
       target,
       ios: { presentationStyle: UIModalPresentationStyle.PageSheet },
-    });
+      // `false` is only in the typings, $showModal never resolves it itself
+    }) as Promise<Result | undefined>;
   }
   const result = await vm.$showBottomSheet(component, {
     props,
@@ -524,15 +604,26 @@ export const showSheet = async (vm, component, { props, android } = {}) => {
 };
 
 /**
- * @param {object} vm - the sheet component
- * @param {any} result - what showSheet resolves with
+ * @param vm - the sheet component
+ * @param result - what showSheet resolves with
  */
-export const closeSheet = (vm, result) =>
+export const closeSheet = (vm: ComponentPublicInstance, result: unknown): void =>
   isIOS ? vm.$closeModal(result) : vm.$closeBottomSheet(result);
+
+// Only content views, such as a scroll view, have `content`
+type SheetChild = View & { content?: View };
+
+interface SheetRoot extends View {
+  // Only `false` stops the iteration, while the core typings demand a result
+  eachChildView(callback: (child: SheetChild) => boolean | void): void;
+}
+
+// The runtime converts a JS array, which the typings accept in parameters but not in properties
+type ConvertedArray<T> = T[] & NSArray<T>;
 
 // In DIP. Only before the first layout: measuring a laid out sheet moves the titles of system
 // buttons off center
-const measureSheetContent = (view, width) => {
+const measureSheetContent = (view: View, width: number) => {
   const { layout } = Utils;
   view.measure(
     layout.makeMeasureSpec(layout.toDevicePixels(width), layout.EXACTLY),
@@ -542,7 +633,7 @@ const measureSheetContent = (view, width) => {
 };
 
 // In DIP. A scroll view's content is measured at its full height, the scroll view itself is not
-const laidOutSheetContent = view => {
+const laidOutSheetContent = (view: SheetRoot) => {
   let height = view.effectivePaddingTop + view.effectivePaddingBottom;
   view.eachChildView(child => {
     const content = child.content ?? child;
@@ -554,16 +645,15 @@ const laidOutSheetContent = view => {
 /**
  * showingModally handler for the root of a sheet component. It runs before the sheet is
  * presented, so the sheet opens at the height set here: as tall as the content, as on Android.
- * @param {object} args - NativeScript showingModally event args
  */
-export const configureIosSheet = args => {
-  const view = args.object;
-  const controller = view.viewController;
+export const configureIosSheet = (args: ViewEventData): void => {
+  const view: SheetRoot = args.object;
+  const controller: UIViewController | null | undefined = view.viewController;
   const sheet = controller?.sheetPresentationController;
   if (!sheet) return;
   // Only the root extends under the bottom safe area, scroll views inset their content
   // themselves. Otherwise a view added while the sheet slides in is extended too and stays taller
-  const contents = [];
+  const contents: View[] = [];
   view.eachChildView(child => {
     child.iosIgnoreSafeArea = true;
     contents.push(child.content ?? child);
@@ -586,7 +676,7 @@ export const configureIosSheet = args => {
     sheet.detents = [
       UISheetPresentationControllerDetent.mediumDetent(),
       UISheetPresentationControllerDetent.largeDetent(),
-    ];
+    ] as ConvertedArray<UISheetPresentationControllerDetent>;
     return;
   }
   let height = 0;
@@ -603,7 +693,7 @@ export const configureIosSheet = args => {
       }
       return Math.min(height || context.maximumDetentValue, context.maximumDetentValue);
     }),
-  ];
+  ] as ConvertedArray<UISheetPresentationControllerDetent>;
   // The content can change while the sheet is shown, e.g. once a plugin has loaded. The sheet
   // is resized after the layout pass, not in the middle of it
   const onContentLayout = () =>

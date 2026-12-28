@@ -2,11 +2,11 @@
 
 import type { fonticon } from '@nativescript-community/fonticon';
 import type { l } from '@nativescript-community/l';
-import type { Store } from 'vuex';
+import type { AppStore } from '../app/store/types';
 
 declare module '@vue/runtime-core' {
   interface ComponentCustomProperties {
-    $store: Store<any>;
+    $store: AppStore;
     $L: typeof l;
     $filters: { fonticon: typeof fonticon };
   }

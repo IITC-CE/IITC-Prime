@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { FontIcon } from '@nativescript-community/fonticon';
 
@@ -6,7 +6,7 @@ import { FontIcon } from '@nativescript-community/fonticon';
  * Maps legacy ic_* icons from old IITC Mobile app to Material Symbols equivalents.
  * These icons were used in the original Android IITC Mobile app.
  */
-const LEGACY_ICON_MAP = {
+const LEGACY_ICON_MAP: Record<string, string> = {
   ic_action_about: 'ms-info',
   ic_action_add_to_queue: 'ms-add-circle',
   ic_action_cc_bcc: 'ms-mail',
@@ -41,10 +41,10 @@ const LEGACY_ICON_MAP = {
 /**
  * Convert a pane icon to a Material Symbols fonticon name.
  * Legacy ic_* icons are mapped; anything else is a Material Symbols name (`view_list`).
- * @param {string} icon - Legacy ic_* or Material Symbols icon name
- * @returns {string} Fonticon name with the `ms-` prefix
+ * @param icon - Legacy ic_* or Material Symbols icon name; plugins may leave it out
+ * @returns Fonticon name with the `ms-` prefix
  */
-export function mapIcon(icon) {
+export function mapIcon(icon: string | null | undefined): string {
   if (!icon) return 'ms-help';
   const name = LEGACY_ICON_MAP[icon] || `ms-${icon.replace(/_/g, '-')}`;
   if (!FontIcon.css.ms?.[name]) {

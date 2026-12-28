@@ -1,4 +1,4 @@
-// Copyright (C) 2021-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import store from '@/store';
 import { ApplicationSettings } from '@nativescript/core';
@@ -10,42 +10,49 @@ import { shareContent } from '~/utils/platform/system';
 import { mapIcon } from '@/utils/pane-icon-compat';
 import { alert } from '@/utils/dialogs';
 import { l } from '@nativescript-community/l';
+import type { Layer, MapStatus, PortalStatus } from '@/store/modules/map';
+import type { GmRequest } from './types';
 
 /**
  * Handles request to share geographic position
- * @param {number} lat - Latitude
- * @param {number} lng - Longitude
- * @param {number} zoom - Map zoom level
- * @param {string} title - Location title
- * @param {boolean} isPortal - Whether this is a portal location
- * @param {string} guid - Portal's globally unique identifier
- * @returns {Promise<boolean>} Success status
+ * @param lat - Latitude
+ * @param lng - Longitude
+ * @param zoom - Map zoom level
+ * @param title - Location title
+ * @param isPortal - Whether this is a portal location
+ * @param guid - Portal's globally unique identifier
+ * @returns Success status
  */
-export const sharePosition = (lat, lng, zoom, title, isPortal, guid) => {
+export const sharePosition = (
+  lat: number,
+  lng: number,
+  zoom: number,
+  title: string,
+  isPortal: boolean,
+  guid: string | null
+): Promise<boolean> => {
   return showLocationShareOptions(lat, lng, title, isPortal, guid);
 };
 
 /**
  * Returns the versionName of mobile app
- * @returns {string}
  */
-export const getVersionName = () => {
+export const getVersionName = (): string => {
   const appVersionName = require('@nativescript/appversion');
   return appVersionName.getVersionNameSync();
 };
 
 /**
  * Returns whether zoom control buttons should be shown
- * @returns {boolean}
  */
-export const getZoomControl = () => {
+export const getZoomControl = (): boolean => {
   return store.getters['settings/isZoomControl'];
 };
 
 /**
  * Fires when IITC completes its initialization process
  */
-export const bootFinished = async name => {
+export const bootFinished = async (): Promise<void> => {
   await store.dispatch('ui/iitcBootFinished');
 
   if (await store.dispatch('ui/consumeDemoWelcome')) {
@@ -58,9 +65,9 @@ export const bootFinished = async name => {
 
 /**
  * Switching the active panel, if required.
- * @param {string} name Panel ID
+ * @param name Panel ID
  */
-export const switchToPane = async name => {
+export const switchToPane = async (name: string): Promise<void> => {
   if (store.state.navigation.currentPane !== name) {
     store.commit('navigation/SET_CURRENT_PANE', name);
   }
@@ -68,44 +75,44 @@ export const switchToPane = async name => {
 
 /**
  * Tracks jQuery UI dialog open/close for the Android back button.
- * @param {string} id Dialog ID (key in window.DIALOGS)
- * @param {boolean} open `false` when the dialog was closed
+ * @param id Dialog ID (key in window.DIALOGS)
+ * @param open `false` when the dialog was closed
  */
-export const dialogOpened = async (id, open) => {
+export const dialogOpened = async (id: string, open: boolean): Promise<void> => {
   await store.dispatch(open ? 'navigation/dialogOpened' : 'navigation/dialogClosed', id);
 };
 
 /**
  * Moves the focused dialog to the top of the back stack.
- * @param {string} id Dialog ID (key in window.DIALOGS)
+ * @param id Dialog ID (key in window.DIALOGS)
  */
-export const dialogFocused = async id => {
+export const dialogFocused = async (id: string): Promise<void> => {
   await store.dispatch('navigation/dialogFocused', id);
 };
 
 /**
  * Assigns the basemap and overlay layers.
- * @param {Array.Object.<string, number|string|boolean>} base_layers List of objects of map providers
- * @param {Array.Object.<string, number|string|boolean>} overlay_layer List of objects of overlay layers
+ * @param base_layers List of objects of map providers
+ * @param overlay_layer List of objects of overlay layers
  */
-export const setLayers = async (base_layers, overlay_layer) => {
+export const setLayers = async (base_layers: Layer[], overlay_layer: Layer[]): Promise<void> => {
   await store.dispatch('map/setBaseLayers', base_layers);
   await store.dispatch('map/setOverlayLayers', overlay_layer);
 };
 
 /**
  * Adds a new portal highlighter to the available list
- * @param {string} name Highlighter name
+ * @param name Highlighter name
  */
-export const addPortalHighlighter = async name => {
+export const addPortalHighlighter = async (name: string): Promise<void> => {
   await store.dispatch('map/addHighlighter', name);
 };
 
 /**
  * Sets the active portal highlighter
- * @param {string} name Highlighter name
+ * @param name Highlighter name
  */
-export const setActiveHighlighter = async name => {
+export const setActiveHighlighter = async (name: string): Promise<void> => {
   if (store.state.map.highlighterSelected !== name) {
     await store.dispatch('map/setActiveHighlighter', name);
   }
@@ -113,11 +120,11 @@ export const setActiveHighlighter = async name => {
 
 /**
  * Adding IITC panels. Panels allow to display some windows in full screen in mobile IITC.
- * @param {string} name Panel ID
- * @param {string} label Display name
- * @param {string} icon Icon name
+ * @param name Panel ID
+ * @param label Display name
+ * @param icon Icon name
  */
-export const addPane = async (name, label, icon) => {
+export const addPane = async (name: string, label: string, icon?: string): Promise<void> => {
   if (!store.state.navigation.panes.find(o => o.name === name)) {
     await store.dispatch('navigation/addPane', {
       name: name,
@@ -129,25 +136,25 @@ export const addPane = async (name, label, icon) => {
 
 /**
  * Handles portal status data from IITC
- * @param {string} guid - Portal's globally unique identifier
- * @param {string} team - Portal's team (faction)
- * @param {number} level - Portal's level
- * @param {string} title - Portal's name/title
- * @param {number} health - Portal's health percentage
- * @param {Array|null} resonators - Portal's resonators data
- * @param {string} levelColor - Portal's level color
- * @param {boolean} isLoading - Boolean indicating if portal details are still loading
+ * @param guid - Portal's globally unique identifier
+ * @param team - Portal's team (faction)
+ * @param level - Portal's level
+ * @param title - Portal's name/title
+ * @param health - Portal's health percentage
+ * @param resonators - Portal's resonators data
+ * @param levelColor - Portal's level color
+ * @param isLoading - Boolean indicating if portal details are still loading
  */
 export const setPortalStatus = async (
-  guid,
-  team,
-  level,
-  title,
-  health,
-  resonators,
-  levelColor,
-  isLoading
-) => {
+  guid: PortalStatus['guid'],
+  team: PortalStatus['team'],
+  level: PortalStatus['level'],
+  title: PortalStatus['title'],
+  health: PortalStatus['health'],
+  resonators: PortalStatus['resonators'],
+  levelColor: PortalStatus['levelColor'],
+  isLoading: boolean
+): Promise<void> => {
   const data = {
     guid,
     team,
@@ -164,11 +171,15 @@ export const setPortalStatus = async (
 
 /**
  * Handles map status data from IITC
- * @param {Object} portalLevels - Information about visible portal levels and link lengths
- * @param {Object} mapStatus - Current map loading status and progress
- * @param {Object} requests - Active and failed request counts
+ * @param portalLevels - Information about visible portal levels and link lengths
+ * @param mapStatus - Current map loading status and progress
+ * @param requests - Active and failed request counts
  */
-export const setMapStatus = async (portalLevels, mapStatus, requests) => {
+export const setMapStatus = async (
+  portalLevels: MapStatus['portalLevels'],
+  mapStatus: MapStatus['mapStatus'],
+  requests: MapStatus['requests']
+): Promise<void> => {
   const data = {
     portalLevels,
     mapStatus,
@@ -179,9 +190,9 @@ export const setMapStatus = async (portalLevels, mapStatus, requests) => {
 
 /**
  * Sets the progress of loading page resources.
- * @param {number} progress Number from 0 to 1. If there is request, but it is impossible to determine progress, then -1.
+ * @param progress Number from 0 to 1. If there is request, but it is impossible to determine progress, then -1.
  */
-export const setProgress = async progress => {
+export const setProgress = async (progress: number): Promise<void> => {
   if (progress !== -1) {
     // maximum for setProgress is 100
     await store.dispatch('ui/setProgress', Math.round(progress * 100));
@@ -192,51 +203,57 @@ export const setProgress = async progress => {
 
 /**
  * Adds a new domain to the allowed domains list
- * @param {string} domain Domain name to add
+ * @param domain Domain name to add
  */
-export const addInternalHostname = async domain => {
+export const addInternalHostname = async (domain: string): Promise<void> => {
   await store.dispatch('map/addInternalHostname', domain);
 };
 
 /**
  * Opens the public demo server, invoked by the in-page "Try demo" button
  */
-export const openDemo = async () => {
+export const openDemo = async (): Promise<void> => {
   await store.dispatch('ui/enableDemoMode');
 };
 
 /**
  * Reloads IITC, e.g. from the "IITC is out of date" dialog
- * @param {boolean} clearCache Clear the WebView HTTP cache before reloading
+ * @param clearCache Clear the WebView HTTP cache before reloading
  */
-export const reloadIITC = async clearCache => {
+export const reloadIITC = async (clearCache?: boolean): Promise<void> => {
   await store.dispatch('ui/reloadIITC', clearCache === true);
 };
 
 /**
  * Handles follow mode state changes from IITC user location plugin
- * @param {boolean} follow - Whether follow mode is active
+ * @param follow - Whether follow mode is active
  */
-export const setFollowMode = async follow => {
+export const setFollowMode = async (follow: boolean): Promise<void> => {
   await store.dispatch('map/setFollowingUser', follow);
 };
 
 /**
  * Handles base map theme changes from IITC
- * @param {boolean} isDark - Whether the active base map is dark-themed
+ * @param isDark - Whether the active base map is dark-themed
  */
-export const setMapDarkMode = async isDark => {
+export const setMapDarkMode = async (isDark: boolean): Promise<void> => {
   await store.dispatch('ui/setMapDarkMode', isDark);
 };
 
+export type SaveFileResult = { success: true } | { success: false; error: string };
+
 /**
  * Handles file save requests from IITC
- * @param {string} filename - Name of the file to save
- * @param {string} dataType - MIME type of the file
- * @param {string} content - File content (text only)
- * @returns {Promise<Object>} Result object with success status
+ * @param filename - Name of the file to save
+ * @param dataType - MIME type of the file, not used
+ * @param content - File content (text only)
+ * @returns Result object with success status
  */
-export const saveFile = async (filename, dataType, content) => {
+export const saveFile = async (
+  filename: string,
+  dataType: string,
+  content: string
+): Promise<SaveFileResult> => {
   try {
     await shareFile(filename, content);
     return { success: true };
@@ -248,19 +265,17 @@ export const saveFile = async (filename, dataType, content) => {
 
 /**
  * Handles copy to clipboard requests from IITC
- * @param {string} text - Text to copy to clipboard
- * @returns {Promise<void>}
+ * @param text - Text to copy to clipboard
  */
-export const copyToClipboardBridge = async text => {
+export const copyToClipboardBridge = async (text: string): Promise<void> => {
   await copyToClipboard(text, 'Copied to clipboard');
 };
 
 /**
  * Handles share string requests from IITC
- * @param {string} text - Text to share
- * @returns {Promise<void>}
+ * @param text - Text to share
  */
-export const shareString = async text => {
+export const shareString = async (text: string): Promise<void> => {
   try {
     const success = shareContent(text, 'text');
     if (!success) {
@@ -276,16 +291,15 @@ export const shareString = async text => {
 
 /**
  * Handles GM API bridge requests from WebView plugins.
- * @param {string} dataStr - JSON-encoded request data
- * @returns {Promise<void>}
+ * @param dataStr - JSON-encoded request data
  */
-export const gmBridgeRequest = async dataStr => {
-  const data = JSON.parse(dataStr);
+export const gmBridgeRequest = async (dataStr: string): Promise<void> => {
+  const data: GmRequest = JSON.parse(dataStr);
 
   switch (data.task_type) {
     case 'getStorage': {
       const allKeys = ApplicationSettings.getAllKeys();
-      const pluginData = {};
+      const pluginData: Record<string, string> = {};
       for (const key of allKeys) {
         if (key.startsWith('VMin')) {
           pluginData[key] = ApplicationSettings.getString(key);
@@ -311,7 +325,7 @@ export const gmBridgeRequest = async dataStr => {
       break;
     case 'xmlHttpRequest': {
       try {
-        const options = {
+        const options: RequestInit = {
           method: data.method || 'GET',
           headers: data.headers || {},
         };
@@ -325,7 +339,7 @@ export const gmBridgeRequest = async dataStr => {
         const fetchResponse = await fetch(data.url, options);
         const responseText = await fetchResponse.text();
 
-        const responseHeaders = {};
+        const responseHeaders: Record<string, string> = {};
         fetchResponse.headers.forEach((value, key) => {
           responseHeaders[key] = value;
         });
@@ -359,6 +373,6 @@ export const gmBridgeRequest = async dataStr => {
       break;
     }
     default:
-      console.warn('[GM API] Unknown task_type:', data.task_type);
+      console.warn('[GM API] Unknown task_type:', (data as GmRequest).task_type);
   }
 };

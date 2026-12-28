@@ -1,4 +1,4 @@
-// Copyright (C) 2021-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import {
   sharePosition,
@@ -24,10 +24,13 @@ import {
   gmBridgeRequest,
   openDemo,
   reloadIITC,
+  type SaveFileResult,
 } from './events-from-iitc';
 import { File, isAndroid, knownFolders, path } from '@nativescript/core';
+import type { AWebView } from '@nativescript-community/ui-webview';
+import type { BridgeEvent, BridgeEvents } from './types';
 
-export const router = async event => {
+export const router = async (event: BridgeEvent): Promise<SaveFileResult | void> => {
   const [eventName, eventData] = event;
 
   switch (eventName) {
@@ -120,10 +123,10 @@ export const router = async event => {
   }
 };
 
-const buildBridgeScript = () => {
+const buildBridgeScript = (): string => {
   let bridge = '';
 
-  const events = {
+  const events: { [Name in keyof BridgeEvents]?: (keyof BridgeEvents[Name])[] } = {
     intentPosLink: ['lat', 'lng', 'zoom', 'title', 'isPortal', 'guid'],
     shareString: ['str'],
     copy: ['s'],
@@ -163,7 +166,7 @@ const buildBridgeScript = () => {
   }
 
   // Classes on <html> that iitc-prime.css colours the page by
-  const pageEffects = {
+  const pageEffects: { [Name in keyof BridgeEvents]?: string } = {
     setMapDarkMode:
       'var c = document.documentElement.classList;' +
       " c.toggle('iitc-prime-map-dark', !!isDark);" +
@@ -172,7 +175,7 @@ const buildBridgeScript = () => {
   };
 
   // regular sync bridge functions
-  Object.entries(events).forEach(entry => {
+  (Object.entries(events) as [keyof BridgeEvents, string[]][]).forEach(entry => {
     const [key, value] = entry;
     bridge +=
       'window.nsWebViewBridge.' +
@@ -203,9 +206,9 @@ const BRIDGE_SCRIPT_FILENAME = 'iitc-bridge.js';
 
 /**
  * Write the bridge script to a file for registration via autoLoadJavaScriptFile
- * @returns {Promise<string>} Absolute path to the written file
+ * @returns Absolute path to the written file
  */
-export const writeBridgeScriptFile = async () => {
+export const writeBridgeScriptFile = async (): Promise<string> => {
   const filePath = path.join(knownFolders.documents().path, BRIDGE_SCRIPT_FILENAME);
   await File.fromPath(filePath).writeText(buildBridgeScript());
   return filePath;
@@ -215,7 +218,7 @@ export const writeBridgeScriptFile = async () => {
  * Inject the bridge directly via executeJavaScript.
  * Fallback for when the pre-registered script is not yet available at load finish.
  */
-export const injectBridgeIITC = async webview => {
+export const injectBridgeIITC = async (webview: AWebView): Promise<void> => {
   await webview.executeJavaScript(buildBridgeScript());
 };
 
@@ -227,12 +230,12 @@ const buildPrimeParamsScript = () =>
   `window.__iitcVersionName = '${getVersionName()}';\n` +
   `window.__iitcShowZoom = ${getZoomControl()};`;
 
-export const writePrimeParamsFile = async () => {
+export const writePrimeParamsFile = async (): Promise<string> => {
   const filePath = path.join(knownFolders.documents().path, PRIME_PARAMS_FILENAME);
   await File.fromPath(filePath).writeText(buildPrimeParamsScript());
   return filePath;
 };
 
-export const injectPrimeParams = async webview => {
+export const injectPrimeParams = async (webview: AWebView): Promise<void> => {
   await webview.executeJavaScript(buildPrimeParamsScript());
 };

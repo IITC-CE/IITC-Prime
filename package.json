@@ -19,7 +19,7 @@
     "lint": "eslint .",
     "e2e:android": "npm --prefix tests/e2e run android",
     "e2e:ios": "npm --prefix tests/e2e run ios",
-    "typecheck": "vue-tsc --noEmit",
+    "typecheck": "vue-tsc --noEmit && vue-tsc --noEmit -p tsconfig.logic.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "postinstall": "patch-package",

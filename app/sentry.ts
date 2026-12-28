@@ -1,8 +1,17 @@
-import { Application, Page, Trace, TraceErrorHandler } from '@nativescript/core';
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+
+import {
+  Application,
+  Page,
+  Trace,
+  type NavigatedData,
+  type TraceErrorHandler,
+} from '@nativescript/core';
+import type { App } from 'nativescript-vue';
 import * as Sentry from '@nativescript-community/sentry';
 
 let initialized = false;
-export function initSentry() {
+export function initSentry(): void {
   if (initialized || !__ENABLE_SENTRY__) return;
   initialized = true;
 
@@ -48,7 +57,7 @@ export function initSentry() {
       category: 'navigation',
       type: 'navigation',
       message: `Navigate to ${name}`,
-      data: { isBackNavigation: (event as any).isBackNavigation },
+      data: { isBackNavigation: (event as NavigatedData).isBackNavigation },
     });
   });
 
@@ -57,7 +66,7 @@ export function initSentry() {
 }
 
 // Sentry reports an NSError as an empty object with no message
-function toError(error: any) {
+function toError(error: unknown) {
   if (__APPLE__ && error instanceof NSError) {
     return new Error(`${error.domain} (${error.code}): ${error.localizedDescription}`);
   }
@@ -65,14 +74,14 @@ function toError(error: any) {
 }
 
 // Report a non-fatal anomaly with context; logged locally when Sentry is disabled.
-export function captureWarning(message: string, data?: Record<string, unknown>) {
+export function captureWarning(message: string, data?: Record<string, unknown>): void {
   console.warn(`[Sentry] ${message}`, data ? JSON.stringify(data) : '');
   if (!__ENABLE_SENTRY__ || !initialized) return;
   Sentry.captureMessage(message, { level: 'warning', extra: data });
 }
 
 // Call this after createApp() to capture errors thrown inside Vue components.
-export function setupVueErrorHandler(app: { config: { errorHandler: unknown } }) {
+export function setupVueErrorHandler(app: App): void {
   if (!__ENABLE_SENTRY__) return;
   app.config.errorHandler = (err: Error) => {
     Sentry.captureException(err);

@@ -1,16 +1,18 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
-let _evaluator = null;
+export type ScriptEvaluator = <T>(js: string) => Promise<T | null>;
+
+let _evaluator: ScriptEvaluator | null = null;
 
 export const webviewService = {
-  register(evaluateFn) {
+  register(evaluateFn: ScriptEvaluator): void {
     _evaluator = evaluateFn;
   },
-  unregister() {
+  unregister(): void {
     _evaluator = null;
   },
-  async evaluate(js) {
+  async evaluate<T = string>(js: string): Promise<T | null> {
     if (!_evaluator) return null;
-    return _evaluator(js);
+    return _evaluator<T>(js);
   },
 };

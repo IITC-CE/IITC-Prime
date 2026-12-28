@@ -1,11 +1,22 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import storage from '@/utils/storage';
+
+import type { StoreModule } from '../types';
+
+// A type alias: an interface is not assignable to StorageValue
+export type SettingsState = {
+  desktopMode: boolean;
+  zoomControl: boolean;
+  fakeUserAgent: boolean;
+  persistentZoom: boolean;
+  showLocation: boolean;
+};
 
 export const settings = {
   namespaced: true,
 
-  state: () => ({
+  state: (): SettingsState => ({
     // UI settings
     desktopMode: false,
     zoomControl: false,
@@ -17,13 +28,13 @@ export const settings = {
   }),
 
   mutations: {
-    SET_SETTING(state, { key, value }) {
+    SET_SETTING(state, { key, value }: { key: keyof SettingsState; value: boolean }) {
       state[key] = value;
     },
 
-    LOAD_SETTINGS(state, settings) {
+    LOAD_SETTINGS(state, settings: Partial<SettingsState>) {
       // Apply saved settings to state
-      Object.keys(settings).forEach(key => {
+      Object.keys(settings).forEach((key: keyof SettingsState) => {
         if (key in state) {
           state[key] = settings[key];
         }
@@ -52,7 +63,10 @@ export const settings = {
     /**
      * Save a single setting
      */
-    async setSetting({ commit, dispatch, state }, { key, value }) {
+    async setSetting(
+      { commit, dispatch, state },
+      { key, value }: { key: keyof SettingsState; value: boolean }
+    ) {
       commit('SET_SETTING', { key, value });
 
       // Persist to storage
@@ -72,7 +86,7 @@ export const settings = {
     /**
      * Apply settings that require immediate action
      */
-    async applySettings({ state, dispatch }, changedKeys = []) {
+    async applySettings({ state, dispatch }, changedKeys: (keyof SettingsState)[] = []) {
       // Location display changed
       if (changedKeys.length === 0 || changedKeys.includes('showLocation')) {
         await dispatch('map/setLocationTracking', state.showLocation, { root: true });
@@ -103,7 +117,7 @@ export const settings = {
     /**
      * Update showLocation setting from manager plugin toggle
      */
-    async updateShowLocationFromManager({ state, dispatch }, isEnabled) {
+    async updateShowLocationFromManager({ state, dispatch }, isEnabled: boolean) {
       try {
         if (state.showLocation !== isEnabled) {
           await dispatch('setSetting', { key: 'showLocation', value: isEnabled });
@@ -122,4 +136,4 @@ export const settings = {
     isPersistentZoom: state => state.persistentZoom,
     isShowLocation: state => state.showLocation,
   },
-};
+} satisfies StoreModule<SettingsState>;

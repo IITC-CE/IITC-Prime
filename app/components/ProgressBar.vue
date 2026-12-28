@@ -26,7 +26,7 @@ export default {
       },
     });
   },
-  onDestroy() {
+  beforeUnmount() {
     this.store_unsubscribe();
   },
 };

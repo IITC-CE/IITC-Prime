@@ -1,4 +1,4 @@
-// Copyright (C) 2024-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 export const INGRESS_INTEL_MAP = 'https://intel.ingress.com/intel';
 
@@ -36,7 +36,7 @@ const WEBVIEW_SCHEMES = new Set([
   'x-local',
 ]);
 
-const hostnameOf = url => {
+const hostnameOf = (url: string | undefined) => {
   try {
     return new URL(url).hostname;
   } catch {
@@ -46,35 +46,26 @@ const hostnameOf = url => {
 
 /**
  * True if the URL points at the Intel map host
- * @param {string} url
- * @returns {boolean}
  */
-export const isIntelUrl = url => INTEL_HOSTS.has(hostnameOf(url));
+export const isIntelUrl = (url: string | undefined): boolean => INTEL_HOSTS.has(hostnameOf(url));
 
 /**
  * True if the URL points at the public demo server host
- * @param {string} url
- * @returns {boolean}
  */
-export const isDemoUrl = url => hostnameOf(url) === DEMO_INTEL_HOST;
+export const isDemoUrl = (url: string): boolean => hostnameOf(url) === DEMO_INTEL_HOST;
 
 /**
  * True if the URL points at a sign-in provider page
- * @param {string} url
- * @returns {boolean}
  */
-export const isLoginUrl = url => {
+export const isLoginUrl = (url: string): boolean => {
   const hostname = hostnameOf(url);
   return LOGIN_HOST_PATTERNS.some(pattern => pattern.test(hostname));
 };
 
 /**
  * True if the URL host is one of the hostnames or their subdomain
- * @param {string} url
- * @param {string[]} hostnames
- * @returns {boolean}
  */
-export const isUrlOnHostnames = (url, hostnames) => {
+export const isUrlOnHostnames = (url: string, hostnames: string[]): boolean => {
   const hostname = hostnameOf(url);
   return hostnames.some(domain => hostname === domain || hostname.endsWith('.' + domain));
 };
@@ -82,23 +73,20 @@ export const isUrlOnHostnames = (url, hostnames) => {
 /**
  * True for URLs whose scheme points at an external app (deep link) rather than web
  * content the WebView can display.
- * @param {string} url
- * @returns {boolean}
  */
-export const isExternalAppSchemeUrl = url => {
+export const isExternalAppSchemeUrl = (url: string): boolean => {
   if (!url) return false;
   const match = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(url);
   if (!match) return false;
   return !WEBVIEW_SCHEMES.has(match[1].toLowerCase());
 };
 
+export type PopupUrlTarget = 'main' | 'popup' | 'external';
+
 /**
  * Where a URL opened from or inside a popup belongs
- * @param {string} url
- * @param {string[]} internalHostnames
- * @returns {'main'|'popup'|'external'}
  */
-export const popupUrlTarget = (url, internalHostnames) => {
+export const popupUrlTarget = (url: string, internalHostnames: string[]): PopupUrlTarget => {
   if (isIntelUrl(url)) return 'main';
   if (isExternalAppSchemeUrl(url)) return 'external';
   // about:blank, data:, blob:, file:// are the popup's own content
@@ -109,11 +97,8 @@ export const popupUrlTarget = (url, internalHostnames) => {
 
 /**
  * True if the main WebView may load the URL; others open in the system browser
- * @param {string} url
- * @param {string[]} internalHostnames
- * @returns {boolean}
  */
-export const isMainWebViewUrlAllowed = (url, internalHostnames) => {
+export const isMainWebViewUrlAllowed = (url: string, internalHostnames: string[]): boolean => {
   if (!internalHostnames.length) return true;
 
   // Allow internal/system URLs
@@ -125,10 +110,8 @@ export const isMainWebViewUrlAllowed = (url, internalHostnames) => {
 
 /**
  * True if the URL points to a userscript plugin: a remote .user.js or a local file
- * @param {string} url
- * @returns {boolean}
  */
-export const isPluginUrl = url => {
+export const isPluginUrl = (url: string | null | undefined): boolean => {
   if (!url || typeof url !== 'string') return false;
   if (/^https?:\/\/.+\.user\.js(\?.*)?$/i.test(url)) return true;
   return url.startsWith('content://') || url.startsWith('file://');
@@ -136,10 +119,10 @@ export const isPluginUrl = url => {
 
 /**
  * Convert a deep link to the Intel map URL
- * @param {string} url - iitc:// link or an intel.ingress.com URL
- * @returns {string|null} Intel map URL, or null if the link is not for Intel or unparseable
+ * @param url - iitc:// link or an intel.ingress.com URL
+ * @returns Intel map URL, or null if the link is not for Intel or unparseable
  */
-export const deepLinkToIntelUrl = url => {
+export const deepLinkToIntelUrl = (url: string | null | undefined): string | null => {
   if (!url || typeof url !== 'string') return null;
 
   try {
@@ -161,11 +144,10 @@ export const deepLinkToIntelUrl = url => {
 /**
  * Add viewport parameter to URL for desktop/mobile mode switching
  * vp=f enables desktop mode, vp=m is the default mobile view
- * @param {string} url - The base URL
- * @param {boolean} desktopMode
- * @returns {string} URL with the viewport parameter
+ * @param url - The base URL
+ * @returns URL with the viewport parameter
  */
-export const addViewportParam = (url, desktopMode) => {
+export const addViewportParam = (url: string, desktopMode: boolean): string => {
   if (!url) return url;
 
   const parsed = new URL(url);

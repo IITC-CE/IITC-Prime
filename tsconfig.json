@@ -14,6 +14,8 @@
       ]
     },
     "experimentalDecorators": true,
+    // Emitted class fields would hide the accessors of NativeScript properties and parent classes
+    "useDefineForClassFields": false,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,
     "noImplicitReturns": true,

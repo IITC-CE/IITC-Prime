@@ -8,11 +8,35 @@
  * UI thread.
  */
 
+import type { BackupParams, Channel, UserScript } from 'lib-iitc-manager';
+import type { ManagerApi } from './manager-worker';
+import type {
+  ExportParams,
+  IntervalKind,
+  ManagerCallbacks,
+  PluginAction,
+  WorkerMessage,
+  WorkerRequest,
+} from './types';
+
+interface PendingCall {
+  resolve(result: unknown): void;
+  reject(error: Error): void;
+}
+
+type CallbackHandlers = { [Name in keyof ManagerCallbacks]: ManagerCallbacks[Name] | null };
+
+type Reply<Method extends keyof ManagerApi> = Promise<Awaited<ReturnType<ManagerApi[Method]>>>;
+
 export class ManagerService {
+  worker: Worker | null;
+  nextId: number;
+  pending: Map<number, PendingCall>;
+  callbacks: CallbackHandlers;
+
   constructor() {
     this.worker = null;
     this.nextId = 1;
-    // id -> { resolve, reject } for in-flight RPC calls
     this.pending = new Map();
     this.callbacks = {
       onInjectPlugin: null,
@@ -22,15 +46,15 @@ export class ManagerService {
     };
   }
 
-  _ensureWorker() {
+  _ensureWorker(): Worker {
     if (this.worker) return this.worker;
 
     // String literal is required: nativescript-worker-loader rewrites it into a
     // bundled worker chunk at build time.
     this.worker = new Worker('./manager-worker.ts');
 
-    this.worker.onmessage = msg => {
-      const data = msg.data || {};
+    this.worker.onmessage = (msg: MessageEvent<WorkerMessage>) => {
+      const data: WorkerMessage = msg.data || {};
 
       // Manager callback forwarded from the worker
       if (data.callback) {
@@ -64,95 +88,95 @@ export class ManagerService {
     return this.worker;
   }
 
-  _rejectAllPending(error) {
+  _rejectAllPending(error: Error): void {
     for (const entry of this.pending.values()) {
       entry.reject(error);
     }
     this.pending.clear();
   }
 
-  _call(method, ...args) {
+  _call<Method extends keyof ManagerApi>(
+    method: Method,
+    ...args: Parameters<ManagerApi[Method]>
+  ): Reply<Method> {
     const worker = this._ensureWorker();
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      worker.postMessage({ id, method, args });
+      worker.postMessage({ id, method, args } satisfies WorkerRequest);
     });
   }
 
-  _dispatchCallback(name, args) {
-    const cb = this.callbacks[name];
+  _dispatchCallback(name: keyof ManagerCallbacks, args: unknown[]): void {
+    const cb = this.callbacks[name] as ((...args: unknown[]) => void) | null;
     if (cb) cb(...args);
   }
 
-  async startup() {
+  async startup(): Reply<'startup'> {
     return this._call('startup');
   }
 
-  async checkUpdates(force = false) {
+  async checkUpdates(force = false): Reply<'checkUpdates'> {
     return this._call('checkUpdates', force);
   }
 
-  /** @returns {Promise<Array<{uid: string, filePath: string}>>} */
-  async getEnabledPluginScripts() {
+  async getEnabledPluginScripts(): Reply<'getEnabledPluginScripts'> {
     return this._call('getEnabledPluginScripts');
   }
 
-  async getUpdateChannel() {
+  async getUpdateChannel(): Reply<'getUpdateChannel'> {
     return this._call('getUpdateChannel');
   }
 
-  async setUpdateChannel(channel) {
+  async setUpdateChannel(channel: Channel): Reply<'setUpdateChannel'> {
     return this._call('setUpdateChannel', channel);
   }
 
-  async getUpdateInterval(channel) {
+  async getUpdateInterval(channel: IntervalKind): Reply<'getUpdateInterval'> {
     return this._call('getUpdateInterval', channel);
   }
 
-  async setUpdateInterval(interval, channel) {
+  async setUpdateInterval(interval: number, channel: IntervalKind): Reply<'setUpdateInterval'> {
     return this._call('setUpdateInterval', interval, channel);
   }
 
-  async getCustomChannelUrl() {
+  async getCustomChannelUrl(): Reply<'getCustomChannelUrl'> {
     return this._call('getCustomChannelUrl');
   }
 
-  async setCustomChannelUrl(url) {
+  async setCustomChannelUrl(url: string): Reply<'setCustomChannelUrl'> {
     return this._call('setCustomChannelUrl', url);
   }
 
-  async getPlugins() {
+  async getPlugins(): Reply<'getPlugins'> {
     return this._call('getPlugins');
   }
 
-  async managePlugin(uid, action) {
+  async managePlugin(uid: string, action: PluginAction): Reply<'managePlugin'> {
     return this._call('managePlugin', uid, action);
   }
 
-  async addUserScripts(scripts) {
+  async addUserScripts(scripts: UserScript[]): Reply<'addUserScripts'> {
     return this._call('addUserScripts', scripts);
   }
 
-  /** @returns {Promise<{ path: string, filename: string }>} */
-  async exportBackup(params) {
+  async exportBackup(params: ExportParams): Reply<'exportBackup'> {
     return this._call('exportBackup', params);
   }
 
-  /** @returns {Promise<{ has_settings: boolean, has_data: boolean, has_external: boolean }>} */
-  async inspectBackup(path) {
+  async inspectBackup(path: string): Reply<'inspectBackup'> {
     return this._call('inspectBackup', path);
   }
 
-  async importBackup(path, params) {
+  async importBackup(path: string, params: Partial<BackupParams>): Reply<'importBackup'> {
     return this._call('importBackup', path, params);
   }
 
-  setCallbacks(callbacks) {
+  setCallbacks(callbacks: Partial<ManagerCallbacks>): void {
     this.callbacks = { ...this.callbacks, ...callbacks };
   }
 
-  cleanup() {
+  cleanup(): void {
     if (this.worker) {
       this.worker.terminate();
       this.worker = null;

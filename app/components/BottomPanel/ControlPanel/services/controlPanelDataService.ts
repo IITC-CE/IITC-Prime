@@ -1,15 +1,105 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { l } from '@nativescript-community/l';
-import { DEFAULT_PANES } from '@/store/modules/navigation';
+import { DEFAULT_PANES, type Pane } from '@/store/modules/navigation';
+import type { BaseLayer, Layer } from '@/store/modules/map';
+import type { PanelName } from '@/store/modules/ui';
+import type { AppStore } from '@/store/types';
 
 const CHAT_PANES = 3;
 const OPTIONS_PANE = 'options';
 // Unlike the blocks, these rows end without a gap: the list would run into the map state bar
 const ROWS_WITHOUT_GAP = ['navigation-item', 'switch-single'];
 
+interface IconItem {
+  id: string;
+  icon: string;
+  text: string;
+}
+
+interface RowPosition {
+  isFirst?: boolean;
+  isLast?: boolean;
+}
+
+// `index` is the place in the store's overlayLayers
+interface LayerItem {
+  layerId: number;
+  name: string;
+  index: number;
+}
+
+export interface ActionButtonsGroup {
+  type: 'action-buttons-group';
+  id: string;
+  buttons: IconItem[];
+}
+
+export interface NavigationSegments {
+  type: 'navigation-segments';
+  id: string;
+  segments: IconItem[];
+}
+
+export type NavigationItem = { type: 'navigation-item' } & IconItem & RowPosition;
+
+export interface SelectFieldsGroup {
+  type: 'select-fields-group';
+  id: string;
+  fields: [
+    {
+      type: 'highlighter';
+      label: string;
+      items: string[];
+      selectedValue: string;
+      visible: boolean;
+    },
+    {
+      type: 'base-layer';
+      label: string;
+      items: BaseLayer[];
+      selectedIndex: number;
+      visible: boolean;
+    },
+  ];
+}
+
+export interface PortalIconsGroup {
+  type: 'portal-icons-group';
+  id: string;
+  portals: Omit<LayerItem, 'name'>[];
+}
+
+export interface SwitchPair extends RowPosition {
+  type: 'switch-pair';
+  id: string;
+  items: (LayerItem & {
+    isTopLeft: boolean;
+    isTopRight: boolean;
+    isBottomLeft: boolean;
+    isBottomRight: boolean;
+  })[];
+}
+
+export interface SwitchSingle extends RowPosition {
+  type: 'switch-single';
+  id: string;
+  item: LayerItem;
+}
+
+/** A row of the control panel list; `type` is the name of its template */
+export type ControlListItem =
+  | ActionButtonsGroup
+  | NavigationSegments
+  | NavigationItem
+  | SelectFieldsGroup
+  | PortalIconsGroup
+  | SwitchPair
+  | SwitchSingle
+  | { type: 'list-end'; id: string };
+
 export class ControlPanelDataService {
-  static generateListData(activeButton, store) {
+  static generateListData(activeButton: PanelName | null, store: AppStore): ControlListItem[] {
     const data = this.getItems(activeButton, store);
     if (ROWS_WITHOUT_GAP.includes(data[data.length - 1]?.type)) {
       data.push({ type: 'list-end', id: 'list-end' });
@@ -17,7 +107,7 @@ export class ControlPanelDataService {
     return data;
   }
 
-  static getItems(activeButton, store) {
+  static getItems(activeButton: PanelName | null, store: AppStore): ControlListItem[] {
     switch (activeButton) {
       case 'quick':
       case null:
@@ -31,8 +121,8 @@ export class ControlPanelDataService {
     }
   }
 
-  static getQuickAccessData(store) {
-    const data = [
+  static getQuickAccessData(store: AppStore): ControlListItem[] {
+    const data: ControlListItem[] = [
       {
         type: 'action-buttons-group',
         id: 'action-buttons',
@@ -48,7 +138,11 @@ export class ControlPanelDataService {
     // Wait for boot: IITC adds no pane for the chats, and plugin rows shown earlier would jump
     if (!store.state.ui.isIitcLoaded) return data;
 
-    const toItem = pane => ({ id: pane.name, icon: pane.icon, text: l(pane.label) });
+    const toItem = (pane: Pane): IconItem => ({
+      id: pane.name,
+      icon: pane.icon,
+      text: l(pane.label),
+    });
     const panes = store.state.navigation.panes;
     data.push({
       type: 'navigation-segments',
@@ -60,7 +154,9 @@ export class ControlPanelDataService {
       .slice(DEFAULT_PANES.length)
       .map(toItem)
       .sort(
-        (a, b) => (b.id === OPTIONS_PANE) - (a.id === OPTIONS_PANE) || a.text.localeCompare(b.text)
+        (a, b) =>
+          Number(b.id === OPTIONS_PANE) - Number(a.id === OPTIONS_PANE) ||
+          a.text.localeCompare(b.text)
       );
     pluginItems.forEach((item, index) => {
       data.push({
@@ -74,8 +170,8 @@ export class ControlPanelDataService {
     return data;
   }
 
-  static getLayersData(store) {
-    const data = [];
+  static getLayersData(store: AppStore): ControlListItem[] {
+    const data: ControlListItem[] = [];
 
     // Add select fields group if there are highlighters or base layers
     const highlightersList = store.state.map.highlightersList;
@@ -131,12 +227,12 @@ export class ControlPanelDataService {
     return data;
   }
 
-  static getSearchData(store) {
+  static getSearchData(store: AppStore): ControlListItem[] {
     // Search view is currently empty
     return [];
   }
 
-  static generateSwitchItems(overlayLayers) {
+  static generateSwitchItems(overlayLayers: Layer[]): ControlListItem[] {
     // Read only static props (layerId, name) - NOT active.
     // active is read directly from the store in templates so that
     // SET_OVERLAY_LAYER_PROPERTY does not invalidate currentListItems
@@ -145,7 +241,7 @@ export class ControlPanelDataService {
       .map((layer, index) => ({ layerId: layer.layerId, name: layer.name, index }))
       .filter(layer => layer.index > 8);
 
-    const items = [];
+    const items: ControlListItem[] = [];
 
     // First 4 items as pairs (2 per row)
     const pairedItems = filteredLayers.slice(0, 4);

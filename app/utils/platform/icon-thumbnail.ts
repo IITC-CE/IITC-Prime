@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 // Each function writes a PNG that fits in `size` x `size` DIPs at the screen density and returns
 // false if the source cannot be decoded. A raster is decoded at the reduced size, so its memory
@@ -6,12 +6,12 @@
 
 import { isAndroid, Screen } from '@nativescript/core';
 
-const writeIOSPng = (image, destPath) =>
+const writeIOSPng = (image: UIImage | null, destPath: string) =>
   !!image && !!UIImagePNGRepresentation(image)?.writeToFileAtomically(destPath, true);
 
 // Recycles the bitmap: its pixels live outside the JS heap, which a burst of icons does not grow
 // enough to trigger a collection
-const writeAndroidPng = (bitmap, destPath) => {
+const writeAndroidPng = (bitmap: android.graphics.Bitmap, destPath: string) => {
   try {
     const out = new java.io.FileOutputStream(destPath);
     try {
@@ -24,7 +24,7 @@ const writeAndroidPng = (bitmap, destPath) => {
   }
 };
 
-const iosRaster = (srcPath, destPath, size) => {
+const iosRaster = (srcPath: string, destPath: string, size: number) => {
   const source = CGImageSourceCreateWithURL(NSURL.fileURLWithPath(srcPath), null);
   if (!source) return false;
   const options = NSDictionary.dictionaryWithObjectsForKeys(
@@ -39,7 +39,7 @@ const iosRaster = (srcPath, destPath, size) => {
   return !!thumbnail && writeIOSPng(UIImage.imageWithCGImage(thumbnail), destPath);
 };
 
-const androidRaster = (srcPath, destPath, size) => {
+const androidRaster = (srcPath: string, destPath: string, size: number) => {
   const { BitmapFactory, Bitmap } = android.graphics;
   const maxPx = Math.round(size * Screen.mainScreen.scale);
   const options = new BitmapFactory.Options();
@@ -69,7 +69,7 @@ const androidRaster = (srcPath, destPath, size) => {
   return writeAndroidPng(bitmap, destPath);
 };
 
-const iosSvg = (svg, destPath, size) => {
+const iosSvg = (svg: string, destPath: string, size: number) => {
   const image = SVGKImage.imageWithSource(SVGKSourceString.sourceFromContentsOfString(svg));
   if (!image?.DOMTree) return false;
   // Rendered at the screen scale, so the size is in points. Not scaleToFitInside: when shrinking
@@ -81,7 +81,7 @@ const iosSvg = (svg, destPath, size) => {
   return writeIOSPng(image.UIImage, destPath);
 };
 
-const androidSvg = (svg, destPath, size) => {
+const androidSvg = (svg: string, destPath: string, size: number) => {
   const { SVG, RenderOptions } = com.caverock.androidsvg;
   const { Bitmap, Canvas } = android.graphics;
   const document = SVG.getFromString(svg);
@@ -107,12 +107,10 @@ const androidSvg = (svg, destPath, size) => {
 };
 
 /**
- * @param {string} srcPath PNG, JPEG, GIF or WebP file
- * @param {string} destPath
- * @param {number} size In DIPs
- * @returns {boolean}
+ * @param srcPath PNG, JPEG, GIF or WebP file
+ * @param size In DIPs
  */
-export const writeRasterThumbnail = (srcPath, destPath, size) => {
+export const writeRasterThumbnail = (srcPath: string, destPath: string, size: number): boolean => {
   try {
     return (isAndroid ? androidRaster : iosRaster)(srcPath, destPath, size);
   } catch (error) {
@@ -122,12 +120,10 @@ export const writeRasterThumbnail = (srcPath, destPath, size) => {
 };
 
 /**
- * @param {string} svg SVG markup
- * @param {string} destPath
- * @param {number} size In DIPs
- * @returns {boolean}
+ * @param svg SVG markup
+ * @param size In DIPs
  */
-export const writeSvgThumbnail = (svg, destPath, size) => {
+export const writeSvgThumbnail = (svg: string, destPath: string, size: number): boolean => {
   try {
     return (isAndroid ? androidSvg : iosSvg)(svg, destPath, size);
   } catch (error) {
@@ -137,11 +133,10 @@ export const writeSvgThumbnail = (svg, destPath, size) => {
 };
 
 /**
- * @param {string} base64 Data without whitespace
- * @param {string} destPath
- * @returns {boolean} false if the data cannot be decoded or written
+ * @param base64 Data without whitespace
+ * @returns false if the data cannot be decoded or written
  */
-export const writeBase64File = (base64, destPath) => {
+export const writeBase64File = (base64: string, destPath: string): boolean => {
   try {
     if (isAndroid) {
       const out = new java.io.FileOutputStream(destPath);
@@ -152,7 +147,10 @@ export const writeBase64File = (base64, destPath) => {
       }
       return true;
     }
-    const data = NSData.alloc().initWithBase64EncodedStringOptions(base64, 0);
+    const data = NSData.alloc().initWithBase64EncodedStringOptions(
+      base64,
+      0 as NSDataBase64DecodingOptions
+    );
     return !!data?.writeToFileAtomically(destPath, true);
   } catch (error) {
     console.error('Failed to decode icon data:', error);

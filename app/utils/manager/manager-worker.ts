@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 /**
  * manager-worker - runs lib-iitc-manager on a background thread.
@@ -21,39 +21,74 @@
 import '@nativescript/core/globals';
 import './worker-polyfills';
 import { knownFolders, path as fsPath, getFileAccess, isAndroid } from '@nativescript/core';
-import { Manager, wrapPluginCode, GM_API_UID } from 'lib-iitc-manager';
+import {
+  Manager,
+  wrapPluginCode,
+  GM_API_UID,
+  type BackupParams,
+  type Channel,
+  type Plugin,
+  type PluginDict,
+  type UserScript,
+} from 'lib-iitc-manager';
 import storage from '@/utils/storage';
 import { moveCodeToFiles } from '@/utils/storage-migration';
 import { writePluginScriptFile } from './plugin-scripts';
 import { scriptHash } from './plugin-injection';
-import { createBackupZip, parseBackupZip, getBackupInfo, backupFilename } from '@/utils/backup';
+import type {
+  EnabledPluginScript,
+  ExportParams,
+  IntervalKind,
+  ManagerCallbacks,
+  PluginAction,
+  PluginInfo,
+  PluginInfoDict,
+  WorkerMessage,
+  WorkerRequest,
+} from './types';
+import {
+  createBackupZip,
+  parseBackupZip,
+  getBackupInfo,
+  backupFilename,
+  type AppBackupData,
+} from '@/utils/backup';
+
+interface WorkerScope {
+  postMessage(message: WorkerMessage): void;
+  onmessage: ((msg: MessageEvent<WorkerRequest>) => void) | null;
+  onerror: ((error: Event | string) => boolean) | null;
+}
 
 // Worker global scope (NativeScript exposes onmessage/postMessage on global).
-const ctx = global;
+const ctx: WorkerScope = global;
 
-let manager = null;
+let manager: Manager | null = null;
 
 // Embedded at build time - see scripts/fetch-iitc-fallback-core.js.
 // May be '' if the build machine had no network; the library treats that as "nothing to seed".
 const FALLBACK_CORE = __IITC_FALLBACK_CORE__;
 
-const stripCode = plugin => {
-  if (!plugin) return plugin;
+const stripCode = (plugin: Plugin | null): PluginInfo | null => {
+  if (!plugin) return plugin as null;
   const { code, ...meta } = plugin;
   return meta;
 };
 
-const stripCodeMap = plugins => {
-  const out = {};
+const stripCodeMap = (plugins: PluginDict): PluginInfoDict => {
+  const out: PluginInfoDict = {};
   for (const uid in plugins) out[uid] = stripCode(plugins[uid]);
   return out;
 };
 
-const emitCallback = (callback, args) => {
+const emitCallback = <Name extends keyof ManagerCallbacks>(
+  callback: Name,
+  args: Parameters<ManagerCallbacks[Name]>
+): void => {
   ctx.postMessage({ callback, args });
 };
 
-const getManager = () => {
+const getManager = (): Manager => {
   if (manager) {
     return manager;
   }
@@ -109,7 +144,7 @@ const getManager = () => {
 
 // Reads a file as an ArrayBuffer for JSZip. Android's content:// read resolves
 // a native ByteBuffer rather than an ArrayBuffer, so normalize it.
-const readBackupBuffer = async path => {
+const readBackupBuffer = async (path: string): Promise<ArrayBuffer> => {
   const buffer = await getFileAccess().readBufferAsync(path);
   return buffer instanceof ArrayBuffer ? buffer : ArrayBuffer.from(buffer);
 };
@@ -131,7 +166,7 @@ const handlers = {
   async getEnabledPluginScripts() {
     const m = getManager();
     const plugins = await m.getEnabledPlugins();
-    const scripts = [];
+    const scripts: EnabledPluginScript[] = [];
     for (const uid in plugins) {
       const plugin = plugins[uid];
       if (!plugin || !plugin.code) continue;
@@ -149,17 +184,17 @@ const handlers = {
     return m.channel;
   },
 
-  async setUpdateChannel(channel) {
+  async setUpdateChannel(channel: Channel) {
     await getManager().setChannel(channel);
     const interval = await getManager().getUpdateCheckInterval(channel);
     return { currentChannel: channel, interval };
   },
 
-  async getUpdateInterval(channel) {
+  async getUpdateInterval(channel: IntervalKind) {
     return await getManager().getUpdateCheckInterval(channel);
   },
 
-  async setUpdateInterval(interval, channel) {
+  async setUpdateInterval(interval: number, channel: IntervalKind) {
     await getManager().setUpdateCheckInterval(interval, channel);
     return { success: true };
   },
@@ -170,7 +205,7 @@ const handlers = {
     return m.networkHost?.custom ?? '';
   },
 
-  async setCustomChannelUrl(url) {
+  async setCustomChannelUrl(url: string) {
     await getManager().setCustomChannelUrl(url);
     return { customChannelUrl: url };
   },
@@ -180,21 +215,20 @@ const handlers = {
     return { plugins: stripCodeMap(view.plugins), core: stripCode(view.core) || null };
   },
 
-  async managePlugin(uid, action) {
+  async managePlugin(uid: string, action: PluginAction) {
     return await getManager().managePlugin(uid, action);
   },
 
-  async addUserScripts(scripts) {
+  async addUserScripts(scripts: UserScript[]) {
     return await getManager().addUserScripts(scripts);
   },
 
   /**
    * Builds a backup zip and writes it to a temp file.
    * Plugin code stays inside the worker; only the file path crosses back.
-   * @returns {Promise<{ path: string, filename: string }>}
    */
-  async exportBackup(params) {
-    const backup = await getManager().getBackupData(params);
+  async exportBackup(params: ExportParams) {
+    const backup: AppBackupData = await getManager().getBackupData(params);
 
     if (params.data && params.webviewStorage && Object.keys(params.webviewStorage).length) {
       backup.data.webview_storage = params.webviewStorage;
@@ -213,7 +247,10 @@ const handlers = {
       const bytes = android.util.Base64.decode(base64, android.util.Base64.NO_WRAP);
       await fileAccess.writeAsync(filePath, bytes);
     } else {
-      const data = NSData.alloc().initWithBase64EncodedStringOptions(base64, 0);
+      const data = NSData.alloc().initWithBase64EncodedStringOptions(
+        base64,
+        0 as NSDataBase64DecodingOptions
+      );
       await fileAccess.writeAsync(filePath, data);
     }
 
@@ -223,9 +260,8 @@ const handlers = {
   /**
    * Reads a backup zip and reports which sections it contains, so the UI can
    * enable only the relevant import options.
-   * @returns {Promise<{ has_settings: boolean, has_data: boolean, has_external: boolean }>}
    */
-  async inspectBackup(path) {
+  async inspectBackup(path: string) {
     const backup = await parseBackupZip(await readBackupBuffer(path));
     return getBackupInfo(backup);
   },
@@ -235,7 +271,7 @@ const handlers = {
    * according to the given params. Returns webview_storage so the main thread can
    * apply it to WebView localStorage.
    */
-  async importBackup(path, params) {
+  async importBackup(path: string, params: Partial<BackupParams>) {
     const backup = await parseBackupZip(await readBackupBuffer(path));
     await getManager().setBackupData(params, backup);
 
@@ -246,9 +282,12 @@ const handlers = {
   },
 };
 
+/** The calls ManagerService can make */
+export type ManagerApi = typeof handlers;
+
 ctx.onmessage = async msg => {
   const { id, method, args = [] } = msg.data || {};
-  const handler = handlers[method];
+  const handler = (handlers as Record<string, (...args: unknown[]) => Promise<unknown>>)[method];
 
   if (!handler) {
     ctx.postMessage({ id, error: { message: `Unknown manager method: ${method}` } });

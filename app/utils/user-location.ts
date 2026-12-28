@@ -1,9 +1,10 @@
-// Copyright (C) 2022-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import store from '@/store';
 import { CoreTypes } from '@nativescript/core';
-import { GPS } from '@nativescript-community/gps';
-import { Compass } from 'nativescript-compass';
+import { GPS, type GenericGeoLocation, type Options } from '@nativescript-community/gps';
+import { Compass, type CompassReading } from 'nativescript-compass';
+import type { UserPosition } from '@/store/modules/map';
 import { isFineLocationGranted } from '@/utils/platform/system';
 
 export const USER_LOCATION_UID =
@@ -11,27 +12,30 @@ export const USER_LOCATION_UID =
 
 const gps = new GPS();
 
-const BASE_LOCATION_OPTIONS = {
+// The Android side also reads `provider`, which the typings lack
+type LocationOptions = Options & { provider?: 'network' | 'gps' };
+
+const BASE_LOCATION_OPTIONS: LocationOptions = {
   timeout: 6000,
   minimumUpdateTime: 1000,
 };
 
 // Continuous tracking: fresh fixes only
-const WATCH_LOCATION_OPTIONS = {
+const WATCH_LOCATION_OPTIONS: LocationOptions = {
   ...BASE_LOCATION_OPTIONS,
   maximumAge: 3000,
 };
 
 // Single locate button. Both need an explicit timeout: without it the library
 // falls back to a 5-minute default, so a stalled attempt would never hand off.
-const APPROXIMATE_LOCATION_OPTIONS = {
+const APPROXIMATE_LOCATION_OPTIONS: LocationOptions = {
   maximumAge: 30000,
   timeout: 6000,
   provider: 'network',
   desiredAccuracy: CoreTypes.Accuracy.any,
 };
 
-const GPS_LOCATION_OPTIONS = {
+const GPS_LOCATION_OPTIONS: LocationOptions = {
   maximumAge: 30000,
   timeout: 8000,
   desiredAccuracy: CoreTypes.Accuracy.high,
@@ -43,6 +47,12 @@ const GPS_LOCATION_OPTIONS = {
 const LOCATE_OVERALL_TIMEOUT = 20000;
 
 export default class UserLocation {
+  watchId: number | undefined;
+  // Last position from continuous tracking, null while it is off
+  lastLocation: UserPosition | null;
+  persistentZoom: boolean;
+  compassEnabled: boolean;
+
   constructor() {
     this.watchId = undefined;
     this.lastLocation = null;
@@ -59,7 +69,7 @@ export default class UserLocation {
   /**
    * Setup store watcher for settings changes
    */
-  setupStoreWatcher() {
+  setupStoreWatcher(): void {
     // Watcher for showLocation
     store.watch(
       state => state.settings.showLocation,
@@ -97,7 +107,7 @@ export default class UserLocation {
   /**
    * Initialize GPS based on current settings
    */
-  initializeFromSettings() {
+  initializeFromSettings(): void {
     const showLocationEnabled = store.getters['settings/isShowLocation'];
     this.persistentZoom = store.getters['settings/isPersistentZoom'];
 
@@ -109,7 +119,7 @@ export default class UserLocation {
   /**
    * Start continuous GPS and compass tracking
    */
-  async startContinuousTracking() {
+  async startContinuousTracking(): Promise<void> {
     if (this.watchId !== undefined) {
       this.stopTracking();
     }
@@ -135,7 +145,7 @@ export default class UserLocation {
   /**
    * Stop GPS and compass tracking
    */
-  stopTracking() {
+  stopTracking(): void {
     if (this.watchId !== undefined) {
       gps.clearWatch(this.watchId);
       this.watchId = undefined;
@@ -148,7 +158,7 @@ export default class UserLocation {
   /**
    * Get current location once (for showLocation: false + locate button)
    */
-  async getCurrentLocationOnce() {
+  async getCurrentLocationOnce(): Promise<UserPosition | null> {
     try {
       await this.enableLocation();
     } catch (error) {
@@ -190,7 +200,7 @@ export default class UserLocation {
   /**
    * Normalize a GPS position into the app's location shape
    */
-  toLocation(position) {
+  toLocation(position: GenericGeoLocation): UserPosition {
     return {
       lat: position.latitude,
       lng: position.longitude,
@@ -201,7 +211,7 @@ export default class UserLocation {
   /**
    * Trigger map movement to current location
    */
-  async triggerLocateOnce(persistentZoom = false) {
+  async triggerLocateOnce(persistentZoom = false): Promise<boolean> {
     const position = await this.getCurrentLocationOnce();
     if (!position) return false;
     const { lat, lng } = position;
@@ -212,7 +222,7 @@ export default class UserLocation {
   /**
    * Trigger locate action in plugin
    */
-  async triggerLocate(persistentZoom = false) {
+  async triggerLocate(persistentZoom = false): Promise<boolean> {
     if (this.lastLocation) {
       // Use GPS data with plugin
       const { lat, lng, accuracy } = this.lastLocation;
@@ -226,7 +236,7 @@ export default class UserLocation {
   /**
    * Enable GPS if not enabled
    */
-  async enableLocation() {
+  async enableLocation(): Promise<boolean> {
     if (!gps.isEnabled()) {
       await gps.authorize(true);
       await gps.enable();
@@ -238,7 +248,7 @@ export default class UserLocation {
   /**
    * Handle GPS location updates
    */
-  locationReceived(position) {
+  locationReceived(position: GenericGeoLocation): void {
     const location = this.toLocation(position);
     this.lastLocation = location;
     store.dispatch('map/setLocation', location).then();
@@ -247,21 +257,21 @@ export default class UserLocation {
   /**
    * Handle GPS errors
    */
-  locationError(error) {
+  locationError(error: unknown): void {
     console.error('GPS Error:', error);
   }
 
   /**
    * Handle compass heading updates from plugin
    */
-  handleCompassUpdate(reading) {
+  handleCompassUpdate(reading: CompassReading): void {
     store.dispatch('map/userLocationOrientation', { direction: reading.heading }).then();
   }
 
   /**
    * Start orientation/compass tracking
    */
-  async startOrientationTracking(retryCount = 0) {
+  async startOrientationTracking(retryCount = 0): Promise<void> {
     if (!Compass.isAvailable()) {
       // On startup, compass might not be ready yet - try again with delay
       if (retryCount < 3) {
@@ -306,7 +316,7 @@ export default class UserLocation {
   /**
    * Stop orientation tracking
    */
-  stopOrientationTracking() {
+  stopOrientationTracking(): void {
     if (this.compassEnabled) {
       try {
         const compassStopped = Compass.stopUpdating();
@@ -322,7 +332,7 @@ export default class UserLocation {
   /**
    * Toggle user-location plugin
    */
-  async toggleUserLocationPlugin(enable) {
+  async toggleUserLocationPlugin(enable: boolean): Promise<void> {
     let ok = true;
     try {
       let plugins = store.getters['manager/plugins'];
@@ -354,7 +364,7 @@ export default class UserLocation {
   /**
    * Public method for locate button
    */
-  async locate() {
+  async locate(): Promise<void> {
     const showLocationEnabled = store.getters['settings/isShowLocation'];
 
     await store.dispatch('map/setLocationRequestState', 'locating');
@@ -373,7 +383,7 @@ export default class UserLocation {
   /**
    * Reject if the wrapped promise does not settle within `ms`
    */
-  withTimeout(promise, ms) {
+  withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Location request timed out')), ms);
       promise.then(

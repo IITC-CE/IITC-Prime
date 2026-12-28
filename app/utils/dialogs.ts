@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { isAndroid, Utils } from '@nativescript/core';
 import { l } from '@nativescript-community/l';
@@ -8,9 +8,43 @@ import {
   action as actionNative,
   prompt as promptNative,
 } from '@nativescript/core/ui/dialogs';
+import type {
+  ActionOptions as CoreActionOptions,
+  AlertOptions as CoreAlertOptions,
+  ConfirmOptions as CoreConfirmOptions,
+  PromptOptions as CorePromptOptions,
+} from '@nativescript/core/ui/dialogs';
+
+// Other core options (neutralButtonText, cancelable, theme...) do nothing in the Android dialog
+export type AlertOptions = Pick<CoreAlertOptions, 'title' | 'message' | 'okButtonText'>;
+export type ConfirmOptions = Pick<
+  CoreConfirmOptions,
+  'title' | 'message' | 'okButtonText' | 'cancelButtonText'
+>;
+export type PromptOptions = ConfirmOptions & Pick<CorePromptOptions, 'defaultText'>;
+export type ActionOptions = Pick<CoreActionOptions, 'title' | 'message' | 'cancelButtonText'> & {
+  actions: string[];
+};
+
+interface MaterialDialogOptions<Result, Content extends android.view.View> {
+  title?: string;
+  message?: string;
+  /** The dialog resolves with the tapped item */
+  items?: Result[];
+  view?: (context: android.content.Context) => Content;
+  okButtonText?: string;
+  cancelButtonText?: string;
+  /** Result of the OK button */
+  ok?: (content: Content | undefined) => Result;
+  /** Result of closing the dialog in any other way */
+  dismissed?: Result;
+}
 
 // The core builds framework dialogs on Android, which take no Material 3 theme
-const showMaterialDialog = ({
+const showMaterialDialog = <
+  Result extends string | boolean | null | void,
+  Content extends android.view.View = android.view.View,
+>({
   title,
   message,
   items,
@@ -19,8 +53,8 @@ const showMaterialDialog = ({
   cancelButtonText,
   ok,
   dismissed,
-}) =>
-  new Promise(resolve => {
+}: MaterialDialogOptions<Result, Content>): Promise<Result> =>
+  new Promise<Result>(resolve => {
     const { DialogInterface } = android.content;
     const builder = new com.google.android.material.dialog.MaterialAlertDialogBuilder(
       Utils.android.getCurrentActivity()
@@ -29,7 +63,7 @@ const showMaterialDialog = ({
     // A message would hide the items
     if (items) {
       builder.setItems(
-        items,
+        items as string[],
         new DialogInterface.OnClickListener({ onClick: (d, i) => resolve(items[i]) })
       );
     } else if (message) {
@@ -62,14 +96,14 @@ const showMaterialDialog = ({
 /**
  * Show confirmation dialog
  *
- * @param {Object} options - Dialog options
- * @param {string} options.title - Dialog title
- * @param {string} options.message - Dialog message
- * @param {string} [options.okButtonText='OK'] - OK button text
- * @param {string} [options.cancelButtonText='Cancel'] - Cancel button text
- * @returns {Promise<boolean>} True if OK was pressed, false otherwise
+ * @param options - Dialog options
+ * @param options.title - Dialog title
+ * @param options.message - Dialog message
+ * @param [options.okButtonText='OK'] - OK button text
+ * @param [options.cancelButtonText='Cancel'] - Cancel button text
+ * @returns True if OK was pressed, false otherwise
  */
-export function confirm(options) {
+export function confirm(options: ConfirmOptions): Promise<boolean> {
   options = { okButtonText: l('dialog.ok'), cancelButtonText: l('dialog.cancel'), ...options };
   if (!isAndroid) return confirmNative(options);
   return showMaterialDialog({ ...options, ok: () => true, dismissed: false });
@@ -78,13 +112,12 @@ export function confirm(options) {
 /**
  * Show alert dialog
  *
- * @param {Object} options - Dialog options
- * @param {string} options.title - Dialog title
- * @param {string} options.message - Dialog message
- * @param {string} [options.okButtonText='OK'] - OK button text
- * @returns {Promise<void>}
+ * @param options - Dialog options
+ * @param options.title - Dialog title
+ * @param options.message - Dialog message
+ * @param [options.okButtonText='OK'] - OK button text
  */
-export function alert(options) {
+export function alert(options: AlertOptions): Promise<void> {
   options = { okButtonText: l('dialog.ok'), ...options };
   return isAndroid ? showMaterialDialog(options) : alertNative(options);
 }
@@ -92,14 +125,14 @@ export function alert(options) {
 /**
  * Show action sheet dialog
  *
- * @param {Object} options - Dialog options
- * @param {string} options.title - Dialog title
- * @param {string} [options.message] - Dialog message, iOS only
- * @param {string} [options.cancelButtonText='Cancel'] - Cancel button text
- * @param {string[]} options.actions - Array of action button texts
- * @returns {Promise<string>} Selected action text or cancelButtonText
+ * @param options - Dialog options
+ * @param options.title - Dialog title
+ * @param [options.message] - Dialog message, iOS only
+ * @param [options.cancelButtonText='Cancel'] - Cancel button text
+ * @param options.actions - Array of action button texts
+ * @returns Selected action text or cancelButtonText
  */
-export function action(options) {
+export function action(options: ActionOptions): Promise<string> {
   options = { cancelButtonText: l('dialog.cancel'), ...options };
   if (!isAndroid) return actionNative(options);
   return showMaterialDialog({
@@ -112,15 +145,15 @@ export function action(options) {
 /**
  * Show a dialog with a text field
  *
- * @param {Object} options - Dialog options
- * @param {string} [options.title] - Dialog title
- * @param {string} [options.message] - Dialog message
- * @param {string} [options.defaultText] - Initial text of the field
- * @param {string} [options.okButtonText='OK'] - OK button text
- * @param {string} [options.cancelButtonText='Cancel'] - Cancel button text
- * @returns {Promise<string|null>} The text if OK was pressed, null otherwise
+ * @param options - Dialog options
+ * @param [options.title] - Dialog title
+ * @param [options.message] - Dialog message
+ * @param [options.defaultText] - Initial text of the field
+ * @param [options.okButtonText='OK'] - OK button text
+ * @param [options.cancelButtonText='Cancel'] - Cancel button text
+ * @returns The text if OK was pressed, null otherwise
  */
-export function prompt(options) {
+export function prompt(options: PromptOptions): Promise<string | null> {
   options = {
     defaultText: '',
     okButtonText: l('dialog.ok'),

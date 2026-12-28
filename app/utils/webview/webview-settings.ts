@@ -1,10 +1,11 @@
-// Copyright (C) 2024-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { isAndroid, isIOS } from '@nativescript/core';
+import type { AWebView } from '@nativescript-community/ui-webview';
 
-export function applyWebViewSettings(webview) {
+export function applyWebViewSettings(webview: AWebView): void {
   if (isAndroid) {
-    const settings = webview.android.getSettings();
+    const settings: android.webkit.WebSettings = webview.android.getSettings();
 
     // Basic settings
     settings.setJavaScriptEnabled(true);
@@ -39,7 +40,7 @@ export function applyWebViewSettings(webview) {
     }
   } else if (isIOS) {
     // iOS WKWebView settings
-    const webview_ios = webview.ios;
+    const webview_ios: WKWebView | null = webview.ios;
 
     if (webview_ios && webview_ios.configuration) {
       const configuration = webview_ios.configuration;
@@ -58,11 +59,7 @@ export function applyWebViewSettings(webview) {
         const nsCookie = NSHTTPCookie.cookieWithProperties(cookieProperties);
 
         if (nsCookie) {
-          cookieStore.setCookieCompletionHandler(nsCookie, error => {
-            if (error) {
-              console.log('[iOS] Error setting auth cookie:', error.localizedDescription);
-            }
-          });
+          cookieStore.setCookieCompletionHandler(nsCookie, () => {});
         }
       } catch (error) {
         console.log('[iOS] Could not set auth cookie:', error.message);

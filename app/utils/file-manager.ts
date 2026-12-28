@@ -1,9 +1,9 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { knownFolders } from '@nativescript/core';
 import * as fs from '@nativescript/core';
 import { ShareFile } from '@nativescript-community/ui-share-file';
-import { openFilePicker } from '@nativescript-community/ui-document-picker';
+import { openFilePicker, type FilePickerOptions } from '@nativescript-community/ui-document-picker';
 
 export interface FileInfo {
   name: string;
@@ -20,7 +20,8 @@ export interface FileChooserParams {
 
 export async function selectFiles(params: FileChooserParams): Promise<FileInfo[]> {
   try {
-    const options: any = {
+    // The picker does not know copyToAppDocuments and ignores it
+    const options: FilePickerOptions & { copyToAppDocuments: boolean } = {
       multipleSelection: params.allowsMultipleSelection || false,
       copyToAppDocuments: true,
     };

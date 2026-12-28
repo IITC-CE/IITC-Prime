@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 /**
  * Polyfills required inside NativeScript workers.
@@ -11,6 +11,9 @@
  */
 
 if (typeof global.setImmediate !== 'function') {
-  global.setImmediate = (callback, ...args) => setTimeout(callback, 0, ...args);
-  global.clearImmediate = handle => clearTimeout(handle);
+  // @ts-expect-error The handle is a timer: it only goes to clearImmediate below
+  global.setImmediate = (callback: (...args: unknown[]) => void, ...args: unknown[]) =>
+    setTimeout(callback, 0, ...args);
+  // @ts-expect-error The same handle
+  global.clearImmediate = (handle: ReturnType<typeof setTimeout>) => clearTimeout(handle);
 }

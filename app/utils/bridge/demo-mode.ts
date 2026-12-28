@@ -1,5 +1,6 @@
-// Copyright (C) 2024-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
+import type { AWebView } from '@nativescript-community/ui-webview';
 import { File, knownFolders, path } from '@nativescript/core';
 import { DEMO_INTEL_HOST } from '@/utils/url-config';
 
@@ -54,15 +55,15 @@ const DEMO_MODE_FILENAME = 'iitc-demo-mode.js';
  * Inject the demo-mode script directly via executeJavaScript.
  * Fallback for when the pre-registered script hasn't run yet.
  */
-export const injectDemoMode = async webview => {
+export const injectDemoMode = async (webview: AWebView): Promise<void> => {
   await webview.executeJavaScript(buildDemoModeScript());
 };
 
 /**
  * Write the demo-mode script to a file for registration via autoLoadJavaScriptFile
- * @returns {Promise<string>} Absolute path to the written file
+ * @returns Absolute path to the written file
  */
-export const writeDemoModeFile = async () => {
+export const writeDemoModeFile = async (): Promise<string> => {
   const filePath = path.join(knownFolders.documents().path, DEMO_MODE_FILENAME);
   await File.fromPath(filePath).writeText(buildDemoModeScript());
   return filePath;

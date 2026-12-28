@@ -1,4 +1,4 @@
-// Copyright (C) 2021-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { Application, Utils, isAndroid, isIOS } from '@nativescript/core';
 import { l } from '@nativescript-community/l';
@@ -9,9 +9,14 @@ import { INGRESS_INTEL_MAP } from '@/utils/url-config';
 // avoid false positives while still matching plain-text URLs reliably.
 const URL_CONFIDENCE_THRESHOLD = 0.7;
 
+interface MapAppIOS {
+  name: string;
+  url: (lat: number, lng: number, title: string) => string;
+}
+
 // iOS has no geo: intent, so map apps are opened through their own URL schemes.
 // Custom schemes must be listed in LSApplicationQueriesSchemes for canOpenURL.
-const IOS_MAP_APPS = [
+const IOS_MAP_APPS: MapAppIOS[] = [
   {
     name: 'Apple Maps',
     url: (lat, lng, title) =>
@@ -59,13 +64,18 @@ const IOS_MAP_APPS = [
   },
 ];
 
-const canOpenUrlIOS = url => UIApplication.sharedApplication.canOpenURL(NSURL.URLWithString(url));
+const canOpenUrlIOS = (url: string) =>
+  UIApplication.sharedApplication.canOpenURL(NSURL.URLWithString(url));
+
+export interface ShareAction {
+  label: string;
+  open: () => boolean | Promise<boolean>;
+}
 
 /**
  * Map apps installed on this iOS device that can show the given location
- * @returns {{label: string, open: () => Promise<boolean>}[]}
  */
-export const getMapAppsIOS = (lat, lng, title = '') => {
+export const getMapAppsIOS = (lat: number, lng: number, title = ''): ShareAction[] => {
   const locationTitle = title || `${lat},${lng}`;
   return IOS_MAP_APPS.map(app => ({
     label: l('share.action.open_in', app.name),
@@ -75,7 +85,7 @@ export const getMapAppsIOS = (lat, lng, title = '') => {
     .map(({ label, url }) => ({ label, open: () => Utils.openUrlAsync(url) }));
 };
 
-const presentActivityControllerIOS = items => {
+const presentActivityControllerIOS = (items: string[]) => {
   const controller = UIActivityViewController.alloc().initWithActivityItemsApplicationActivities(
     items,
     null
@@ -91,20 +101,36 @@ const presentActivityControllerIOS = items => {
     const bounds = topController.view.bounds;
     popover.sourceView = topController.view;
     popover.sourceRect = CGRectMake(bounds.size.width / 2, bounds.size.height / 2, 0, 0);
-    popover.permittedArrowDirections = 0;
+    popover.permittedArrowDirections = 0 as UIPopoverArrowDirection;
   }
 
   topController.presentViewControllerAnimatedCompletion(controller, true, null);
 };
 
+export interface GeoPoint {
+  lat: number;
+  lng: number;
+}
+
+type TextContentType = 'text' | 'url' | 'ingress';
+
+interface ShareContent {
+  (content: GeoPoint, contentType: 'geo', title?: string): boolean;
+  (content: string, contentType: TextContentType, title?: string): boolean;
+}
+
 /**
  * Universal sharing function for different content types
- * @param {any} content - Content to share (object for geo, string for text/url)
- * @param {string} contentType - Type of content ('geo' (Android only), 'text', 'url', 'ingress')
- * @param {string} title - Optional title or description
- * @returns {boolean} Success status
+ * @param content - Content to share (object for geo, string for text/url)
+ * @param contentType - Type of content ('geo' (Android only), 'text', 'url', 'ingress')
+ * @param title - Optional title or description
+ * @returns Success status
  */
-export const shareContent = (content, contentType, title = '') => {
+export const shareContent: ShareContent = (
+  content: GeoPoint | string,
+  contentType: 'geo' | TextContentType,
+  title = ''
+) => {
   try {
     if (isAndroid) {
       const activity = Application.android.foregroundActivity || Application.android.startActivity;
@@ -114,8 +140,8 @@ export const shareContent = (content, contentType, title = '') => {
 
       if (contentType === 'geo') {
         // Share as geo-coordinates
-        const lat = content.lat;
-        const lng = content.lng;
+        const lat = (content as GeoPoint).lat;
+        const lng = (content as GeoPoint).lng;
         const geoUri = `geo:${lat},${lng}?q=${lat},${lng}${title ? `(${encodeURIComponent(title)})` : ''}`;
 
         intent.setAction(android.content.Intent.ACTION_VIEW);
@@ -124,14 +150,14 @@ export const shareContent = (content, contentType, title = '') => {
         // Share as text or URL
         intent.setAction(android.content.Intent.ACTION_SEND);
         intent.setType('text/plain');
-        intent.putExtra(android.content.Intent.EXTRA_TEXT, content);
+        intent.putExtra(android.content.Intent.EXTRA_TEXT, content as string);
         if (title) {
           intent.putExtra(android.content.Intent.EXTRA_SUBJECT, title);
         }
       } else if (contentType === 'ingress') {
         // Open in Ingress
         intent.setAction(android.content.Intent.ACTION_VIEW);
-        intent.setData(android.net.Uri.parse(content));
+        intent.setData(android.net.Uri.parse(content as string));
       }
 
       // Show app chooser dialog
@@ -149,9 +175,9 @@ export const shareContent = (content, contentType, title = '') => {
       return true;
     } else if (isIOS) {
       if (contentType === 'ingress') {
-        return Utils.openUrl(content);
+        return Utils.openUrl(content as string);
       } else if (contentType === 'url' || contentType === 'text') {
-        presentActivityControllerIOS([content]);
+        presentActivityControllerIOS([content as string]);
         return true;
       }
     }
@@ -166,9 +192,10 @@ export const shareContent = (content, contentType, title = '') => {
 /**
  * Check if the app is the default handler for Intel Map links (Android only)
  * Requires <queries> section in AndroidManifest.xml for Android 11+
- * @returns {boolean|null} True if app is default handler, false if not, null if not Android or can't check
+ * @returns True if app is default handler, false if not, null if it can't be checked, on Android
+ *   below 12 and on iOS
  */
-export const isDefaultLinkHandler = () => {
+export const isDefaultLinkHandler = (): boolean | null => {
   if (!isAndroid) return null;
 
   // Only show deep link permission button on Android 12+ where system can reset the setting
@@ -205,9 +232,9 @@ export const isDefaultLinkHandler = () => {
 
 /**
  * Open app link settings for the current app (Android only)
- * @returns {boolean} Success status
+ * @returns Success status
  */
-export const openAppLinkSettings = () => {
+export const openAppLinkSettings = (): boolean => {
   if (!isAndroid) return false;
 
   try {
@@ -239,11 +266,9 @@ export const openAppLinkSettings = () => {
  *
  * iOS: UIPasteboard.detectPatterns (no paste prompt).
  * Android 12+ (API 31): ClipDescription.getConfidenceScore(TYPE_URL) (no toast).
- *
- * @returns {Promise<boolean|null>}
  */
-export const detectClipboardUrl = () => {
-  return new Promise(resolve => {
+export const detectClipboardUrl = (): Promise<boolean | null> => {
+  return new Promise<boolean | null>(resolve => {
     try {
       if (isIOS) {
         const patterns = NSSet.setWithObject(UIPasteboardDetectionPatternProbableWebURL);
@@ -263,7 +288,9 @@ export const detectClipboardUrl = () => {
         }
 
         const context = Utils.android.getApplicationContext();
-        const clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+        const clipboard = context.getSystemService(
+          android.content.Context.CLIPBOARD_SERVICE
+        ) as android.content.ClipboardManager | null;
         const description = clipboard?.getPrimaryClipDescription();
 
         if (!description) {
@@ -310,17 +337,17 @@ export const detectClipboardUrl = () => {
  * Read raw and trimmed text from clipboard. On iOS and Android 12+, this is what
  * triggers the paste banner/toast. Only call after user-initiated action or as
  * fallback when detection is not available.
- *
- * @returns {string|null}
  */
-export const readClipboardText = () => {
+export const readClipboardText = (): string | null => {
   try {
     if (isIOS) {
       const text = UIPasteboard.generalPasteboard.string;
       return text ? text.toString().trim() : null;
     } else if (isAndroid) {
       const context = Utils.android.getApplicationContext();
-      const clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+      const clipboard = context.getSystemService(
+        android.content.Context.CLIPBOARD_SERVICE
+      ) as android.content.ClipboardManager | null;
       // Try reading directly - works when app has clipboard focus (foreground).
       // On Android 10+ getPrimaryClip() returns null if access is denied, same as description.
       const clip = clipboard?.getPrimaryClip();
@@ -338,14 +365,19 @@ export const readClipboardText = () => {
   }
 };
 
+export interface UriFile {
+  content: string;
+  name: string;
+}
+
 /**
  * Read file content from a URI string (content://, file://).
  * Android: handles content:// URIs via ContentResolver.
  * iOS: handles file:// URLs.
- * @param {string} uri - The URI to read from
- * @returns {{ content: string, name: string }} File content and display name
+ * @param uri - The URI to read from
+ * @returns File content and display name
  */
-export const readFileFromUri = uri => {
+export const readFileFromUri = (uri: string): UriFile => {
   if (isAndroid && uri.startsWith('content://')) {
     const context = Utils.android.getApplicationContext();
     const contentUri = android.net.Uri.parse(uri);
@@ -355,7 +387,7 @@ export const readFileFromUri = uri => {
     const inputStream = contentResolver.openInputStream(contentUri);
     const reader = new java.io.BufferedReader(new java.io.InputStreamReader(inputStream, 'UTF-8'));
     const sb = new java.lang.StringBuilder();
-    let line;
+    let line: string | null;
     while ((line = reader.readLine()) !== null) {
       sb.append(line);
       sb.append('\n');
@@ -412,7 +444,7 @@ export const readFileFromUri = uri => {
     }
   }
 
-  const { File } = require('@nativescript/core');
+  const { File }: typeof import('@nativescript/core') = require('@nativescript/core');
   const file = File.fromPath(filePath);
   const content = file.readTextSync();
   const name = filePath.split('/').pop() || 'plugin.user.js';
@@ -422,9 +454,9 @@ export const readFileFromUri = uri => {
 
 /**
  * Get application display name from native resources
- * @returns {string} Application name
+ * @returns Application name
  */
-export const getAppName = () => {
+export const getAppName = (): string => {
   try {
     if (isAndroid) {
       const context = Utils.android.getApplicationContext();
@@ -446,9 +478,8 @@ export const getAppName = () => {
  * Whether precise (FINE) location is actually granted.
  * Android only distinguishes COARSE/FINE at runtime on API 23+; on iOS and
  * older Android there is no such split, so precise is assumed available.
- * @returns {boolean}
  */
-export const isFineLocationGranted = () => {
+export const isFineLocationGranted = (): boolean => {
   if (!isAndroid) return true;
   if (android.os.Build.VERSION.SDK_INT < 23) return true;
   const context = Utils.android.getApplicationContext();

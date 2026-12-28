@@ -1,6 +1,31 @@
 // Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 /// <reference types="@nativescript/types" />
+// com.caverock.androidsvg: the entry typings of the package do not load it
+/// <reference path="../node_modules/@nativescript-community/ui-svg/typings/android.d.ts" />
+
+interface ArrayBufferConstructor {
+  // Added by the Android runtime
+  from(buffer: java.nio.ByteBuffer): ArrayBuffer;
+}
+
+// Added by the iOS runtime to every native class
+declare namespace NSObject {
+  type Extended<Base extends abstract new (...args: never[]) => object, Methods> = Omit<
+    Base,
+    'new' | 'alloc'
+  > & {
+    new (): InstanceType<Base> & Methods;
+    new: () => InstanceType<Base> & Methods;
+    alloc: () => InstanceType<Base> & Methods;
+  };
+
+  function extend<Base extends abstract new (...args: never[]) => object, Methods extends object>(
+    this: Base,
+    methods: Methods & ThisType<InstanceType<Base> & Methods & { super: InstanceType<Base> }>,
+    options?: { name?: string; protocols?: unknown[] }
+  ): Extended<Base, Methods>;
+}
 
 declare function UIEdgeInsetsMake(
   top: number,

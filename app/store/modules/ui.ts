@@ -1,10 +1,45 @@
-// Copyright (C) 2024-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { INGRESS_INTEL_MAP, DEMO_INTEL_MAP, isDemoUrl } from '@/utils/url-config';
 
+import type { ScreenInsets } from '@/utils/platform/ui';
+import type { StoreModule } from '../types';
+
+export type PanelName = 'quick' | 'search' | 'layers';
+export type PanelPosition = 'BOTTOM' | 'MIDDLE' | 'TOP' | 'HIDDEN';
+
+interface PanelState {
+  isOpen: boolean;
+  position: PanelPosition;
+  positionValue: number;
+}
+
+export type PendingPlugin =
+  { type: 'url'; value: string } | { type: 'file'; code: string; filename: string };
+
+export interface UiState {
+  panelWidth: number;
+  availableWidth: number;
+  isWebviewLoaded: boolean;
+  isIitcLoaded: boolean;
+  progress: number;
+  isDebugActive: boolean;
+  currentUrl: string;
+  demoWelcomePending: boolean;
+  mapStateBarHeight: number;
+  activePanel: PanelName | null;
+  panelState: PanelState;
+  panelCommand: { action: '' | 'open' | 'close'; timestamp: number };
+  screenSafeArea: ScreenInsets;
+  isKeyboardOpen: boolean;
+  isMapDark: boolean;
+  isMainPageFocused: boolean;
+  pendingPlugin: PendingPlugin | null;
+}
+
 export const ui = {
   namespaced: true,
-  state: () => ({
+  state: (): UiState => ({
     panelWidth: 0,
     availableWidth: 0,
     isWebviewLoaded: false,
@@ -20,7 +55,7 @@ export const ui = {
     // Panel configuration
     mapStateBarHeight: 46,
 
-    // Active panel in sliding panel (quick, search, layers)
+    // Active panel in sliding panel
     activePanel: 'quick',
 
     // Panel state
@@ -48,7 +83,6 @@ export const ui = {
     isMainPageFocused: true,
 
     // Pending plugin to install (from file intent or URL)
-    // { type: 'url', value: '...' } or { type: 'file', code: '...', filename: '...' }
     pendingPlugin: null,
   }),
 
@@ -63,8 +97,8 @@ export const ui = {
     // Computed WebView safe area insets: screen insets adjusted for panel layout.
     // When keyboard is open, bottom is 0: WebView is already above keyboard, no panel to avoid.
     // When panel is hidden, bottom equals system nav bar height
-    webviewSafeArea: (state, getters) => {
-      let bottom;
+    webviewSafeArea: (state, getters: { webViewBottomInset: number }): ScreenInsets => {
+      let bottom: number;
       if (state.isKeyboardOpen) {
         bottom = 0;
       } else if (state.panelState.position === 'HIDDEN') {
@@ -82,39 +116,39 @@ export const ui = {
   },
 
   mutations: {
-    SET_PANEL_WIDTH(state, width) {
+    SET_PANEL_WIDTH(state, width: number) {
       state.panelWidth = width;
     },
-    SET_AVAILABLE_WIDTH(state, width) {
+    SET_AVAILABLE_WIDTH(state, width: number) {
       state.availableWidth = width;
     },
-    SET_WEBVIEW_LOADED(state, status) {
+    SET_WEBVIEW_LOADED(state, status: boolean) {
       state.isWebviewLoaded = status;
     },
-    SET_IITC_LOADED(state, status) {
+    SET_IITC_LOADED(state, status: boolean) {
       state.isIitcLoaded = status;
     },
-    SET_PROGRESS(state, progress) {
+    SET_PROGRESS(state, progress: number) {
       state.progress = progress;
     },
-    SET_DEBUG_MODE(state, isActive) {
+    SET_DEBUG_MODE(state, isActive: boolean) {
       state.isDebugActive = isActive;
     },
-    SET_CURRENT_URL(state, url) {
+    SET_CURRENT_URL(state, url: string) {
       state.currentUrl = url;
     },
-    SET_DEMO_WELCOME_PENDING(state, pending) {
+    SET_DEMO_WELCOME_PENDING(state, pending: boolean) {
       state.demoWelcomePending = pending;
     },
 
     // Set active panel in sliding panel with validation
-    SET_ACTIVE_PANEL(state, panelName) {
+    SET_ACTIVE_PANEL(state, panelName: PanelName | null) {
       const validPanels = ['quick', 'search', 'layers', null];
       state.activePanel = validPanels.includes(panelName) ? panelName : 'quick';
     },
 
     // Send command to panel
-    SEND_PANEL_COMMAND(state, action) {
+    SEND_PANEL_COMMAND(state, action: 'open' | 'close') {
       state.panelCommand = {
         action,
         timestamp: Date.now(),
@@ -122,29 +156,32 @@ export const ui = {
     },
 
     // Update panel state - single property
-    UPDATE_PANEL_STATE(state, { key, value }) {
+    UPDATE_PANEL_STATE<Key extends keyof PanelState>(
+      state: UiState,
+      { key, value }: { key: Key; value: PanelState[Key] }
+    ) {
       if (key in state.panelState) {
         state.panelState[key] = value;
       }
     },
 
-    SET_KEYBOARD_OPEN(state, isOpen) {
+    SET_KEYBOARD_OPEN(state, isOpen: boolean) {
       state.isKeyboardOpen = isOpen;
     },
 
-    SET_MAP_DARK(state, isDark) {
+    SET_MAP_DARK(state, isDark: boolean) {
       state.isMapDark = isDark;
     },
 
-    SET_PENDING_PLUGIN(state, plugin) {
+    SET_PENDING_PLUGIN(state, plugin: PendingPlugin | null) {
       state.pendingPlugin = plugin;
     },
 
-    SET_MAIN_PAGE_FOCUSED(state, active) {
+    SET_MAIN_PAGE_FOCUSED(state, active: boolean) {
       state.isMainPageFocused = active;
     },
 
-    SET_SCREEN_SAFE_AREA(state, { top, bottom, left, right } = {}) {
+    SET_SCREEN_SAFE_AREA(state, { top, bottom, left, right }: Partial<ScreenInsets> = {}) {
       if (top !== undefined) state.screenSafeArea.top = top;
       if (bottom !== undefined) state.screenSafeArea.bottom = bottom;
       if (left !== undefined) state.screenSafeArea.left = left;
@@ -153,11 +190,14 @@ export const ui = {
   },
 
   actions: {
-    setLayoutDimensions({ commit }, { panelWidth, availableWidth }) {
+    setLayoutDimensions(
+      { commit },
+      { panelWidth, availableWidth }: { panelWidth: number; availableWidth: number }
+    ) {
       commit('SET_PANEL_WIDTH', panelWidth);
       commit('SET_AVAILABLE_WIDTH', availableWidth);
     },
-    async setWebviewLoaded({ commit, dispatch }, status) {
+    async setWebviewLoaded({ commit, dispatch }, status: boolean) {
       commit('SET_WEBVIEW_LOADED', status);
       // Reset IITC load status, portal status and map status when webview reloads
       if (!status) {
@@ -167,15 +207,16 @@ export const ui = {
         await dispatch('map/resetHighlighters', null, { root: true });
       }
     },
-    setProgress({ commit }, progress) {
+    setProgress({ commit }, progress: number) {
       commit('SET_PROGRESS', progress);
     },
-    reloadWebView() {},
-    reloadIITC() {},
-    setMainPageFocused({ commit }, active) {
+    // AppWebView acts on these two
+    reloadWebView(_: unknown, url?: string | null) {},
+    reloadIITC(_: unknown, clearCache: boolean) {},
+    setMainPageFocused({ commit }, active: boolean) {
       commit('SET_MAIN_PAGE_FOCUSED', active);
     },
-    setIitcLoaded({ commit }, status) {
+    setIitcLoaded({ commit }, status: boolean) {
       commit('SET_IITC_LOADED', status);
     },
     iitcBootFinished({ dispatch }) {
@@ -184,7 +225,7 @@ export const ui = {
     toggleDebugMode({ commit, state }) {
       commit('SET_DEBUG_MODE', !state.isDebugActive);
     },
-    setCurrentUrl({ commit }, url) {
+    setCurrentUrl({ commit }, url: string) {
       commit('SET_CURRENT_URL', url);
     },
 
@@ -207,17 +248,17 @@ export const ui = {
     },
 
     // Set active panel
-    setActivePanel({ commit }, panelName) {
+    setActivePanel({ commit }, panelName: PanelName | null) {
       commit('SET_ACTIVE_PANEL', panelName);
     },
 
     // Set panel open state
-    setPanelOpenState({ commit }, isOpen) {
+    setPanelOpenState({ commit }, isOpen: boolean) {
       commit('UPDATE_PANEL_STATE', { key: 'isOpen', value: isOpen });
     },
 
     // Set panel position
-    setPanelPosition({ commit }, { position, value }) {
+    setPanelPosition({ commit }, { position, value }: { position: PanelPosition; value?: number }) {
       commit('UPDATE_PANEL_STATE', { key: 'position', value: position });
 
       if (value !== undefined) {
@@ -226,7 +267,7 @@ export const ui = {
     },
 
     // Switch active panel and open if needed
-    switchPanel({ commit, dispatch, state }, panelName) {
+    switchPanel({ commit, dispatch, state }, panelName: PanelName) {
       // If panel is closed, always open it with the specified panel
       if (!state.panelState.isOpen) {
         dispatch('setPanelOpenState', true);
@@ -252,15 +293,15 @@ export const ui = {
       commit('SEND_PANEL_COMMAND', 'close');
     },
 
-    setKeyboardOpen({ commit }, isOpen) {
+    setKeyboardOpen({ commit }, isOpen: boolean) {
       commit('SET_KEYBOARD_OPEN', isOpen);
     },
 
-    setMapDarkMode({ commit }, isDark) {
+    setMapDarkMode({ commit }, isDark: boolean) {
       commit('SET_MAP_DARK', !!isDark);
     },
 
-    setPendingPlugin({ commit }, plugin) {
+    setPendingPlugin({ commit }, plugin: PendingPlugin) {
       commit('SET_PENDING_PLUGIN', plugin);
     },
 
@@ -269,8 +310,8 @@ export const ui = {
     },
 
     // Update raw OS/screen safe area insets; pass only the values you want to update
-    setScreenSafeArea({ commit }, insets) {
+    setScreenSafeArea({ commit }, insets: Partial<ScreenInsets>) {
       commit('SET_SCREEN_SAFE_AREA', insets);
     },
   },
-};
+} satisfies StoreModule<UiState>;

@@ -12,7 +12,7 @@
       <Label text="Unknown item type" />
     </template>
 
-    <template #action-buttons-group="{ item }">
+    <template #action-buttons-group="{ item }: { item: ActionButtonsGroup }">
       <GridLayout columns="*, 8, *, 8, *, 8, *" class="block action-buttons-block">
         <GridLayout
           v-for="(button, index) in item.buttons"
@@ -30,7 +30,7 @@
       </GridLayout>
     </template>
 
-    <template #navigation-segments="{ item }">
+    <template #navigation-segments="{ item }: { item: NavigationSegments }">
       <GridLayout :columns="segmentColumns" class="block">
         <GridLayout
           v-for="(segment, index) in item.segments"
@@ -57,7 +57,7 @@
       </GridLayout>
     </template>
 
-    <template #navigation-item="{ item }">
+    <template #navigation-item="{ item }: { item: NavigationItem }">
       <StackLayout
         class="list-item"
         :class="{
@@ -81,7 +81,7 @@
       </StackLayout>
     </template>
 
-    <template #select-fields-group="{ item }">
+    <template #select-fields-group="{ item }: { item: SelectFieldsGroup }">
       <GridLayout :columns="pairColumns" rows="28, auto" class="block">
         <!-- Highlighter column -->
         <Label
@@ -128,7 +128,7 @@
       </GridLayout>
     </template>
 
-    <template #portal-icons-group="{ item }">
+    <template #portal-icons-group="{ item }: { item: PortalIconsGroup }">
       <GridLayout
         columns="*, *, *, *, *, *, *, *, *"
         rows="52"
@@ -165,7 +165,7 @@
       </GridLayout>
     </template>
 
-    <template #switch-pair="{ item }">
+    <template #switch-pair="{ item }: { item: SwitchPair }">
       <GridLayout
         :columns="pairColumns"
         rows="auto"
@@ -212,7 +212,7 @@
       </GridLayout>
     </template>
 
-    <template #switch-single="{ item }">
+    <template #switch-single="{ item }: { item: SwitchSingle }">
       <GridLayout
         class="list-item"
         :class="{ 'list-item--first': item.isFirst, 'list-item--last': item.isLast }"
@@ -252,9 +252,20 @@ import { isIOS } from '@nativescript/core';
 import { iconPressFeedback, pressFeedback, switchRowFeedback } from '@/utils/platform/ui';
 import SettingsView from '@/components/Settings/SettingsView.vue';
 import PluginsView from '@/components/Settings/PluginsView.vue';
+/* eslint-disable @typescript-eslint/no-unused-vars -- they type the slots of the template */
+import type {
+  ActionButtonsGroup,
+  NavigationItem,
+  NavigationSegments,
+  PortalIconsGroup,
+  SelectFieldsGroup,
+  SwitchPair,
+  SwitchSingle,
+} from './services/controlPanelDataService';
+/* eslint-enable @typescript-eslint/no-unused-vars */
 
 // iOS joins the cells of a row into one card, Android keeps a gap between them
-const cellColumns = count =>
+const cellColumns = (count: number) =>
   Array(count)
     .fill('*')
     .join(isIOS ? ', ' : ', 2, ');
@@ -362,7 +373,7 @@ export default {
       this.$store.dispatch('map/setOverlayLayerProperty', { index, active });
     },
 
-    onOverlayToggle(index, value) {
+    onOverlayToggle(index: number, value?: boolean) {
       if (typeof value === 'boolean') {
         const currentLayer = this.$store.state.map.overlayLayers[index];
         if (!currentLayer || currentLayer.active === value) return;

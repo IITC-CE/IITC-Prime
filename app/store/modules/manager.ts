@@ -1,17 +1,47 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { Application, Frame } from '@nativescript/core';
 import { Toasty } from '@triniwiz/nativescript-toasty';
 import { l } from '@nativescript-community/l';
 import { managerService } from '@/utils/manager/manager-service';
 import { managerErrorText, statusErrorText } from '@/utils/manager/error-text';
+import type {
+  BackupParams,
+  Channel,
+  CheckStatus,
+  ManagePluginResult,
+  PluginEventData,
+  UpdateStatus,
+  UserScript,
+} from 'lib-iitc-manager';
+import type { Dispatch } from 'vuex';
+import type {
+  ExportParams,
+  IntervalKind,
+  PluginAction,
+  PluginInfo,
+  PluginInfoDict,
+} from '@/utils/manager/types';
+import type { StoreModule } from '../types';
 import { webviewService } from '@/utils/webview/webview-service';
 
-let pendingWebViewReload = null;
-let nextCheckTimer = null;
+export interface ManagerState {
+  isInitialized: boolean;
+  isRunning: boolean;
+  plugins: PluginInfoDict;
+  core: PluginInfo | null;
+  lastPluginUpdate: number | null;
+  currentChannel: Channel;
+  customChannelUrl: string;
+  // Null until the manager starts
+  updateStatus: UpdateStatus | null;
+}
+
+let pendingWebViewReload: ReturnType<typeof setTimeout> | null = null;
+let nextCheckTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Without a daemon the library schedules no checks: run the next one in the foreground when due */
-function scheduleNextCheck(status, dispatch) {
+function scheduleNextCheck(status: UpdateStatus | null, dispatch: Dispatch) {
   clearTimeout(nextCheckTimer);
   if (Application.suspended || !status || status.internal.checking || status.external.checking) {
     return;
@@ -26,7 +56,7 @@ function scheduleNextCheck(status, dispatch) {
 export const manager = {
   namespaced: true,
 
-  state: () => ({
+  state: (): ManagerState => ({
     isInitialized: false,
     isRunning: false,
     plugins: {},
@@ -38,32 +68,32 @@ export const manager = {
   }),
 
   mutations: {
-    SET_INITIALIZED(state, value) {
+    SET_INITIALIZED(state, value: boolean) {
       state.isInitialized = value;
     },
-    SET_RUNNING(state, value) {
+    SET_RUNNING(state, value: boolean) {
       state.isRunning = value;
     },
-    SET_PLUGINS(state, plugins) {
+    SET_PLUGINS(state, plugins: PluginInfoDict) {
       state.plugins = plugins;
       state.lastPluginUpdate = Date.now();
     },
-    SET_CORE(state, core) {
+    SET_CORE(state, core: PluginInfo | null) {
       state.core = core;
     },
-    UPDATE_PLUGIN_STATUS(state, { uid, status }) {
+    UPDATE_PLUGIN_STATUS(state, { uid, status }: { uid: string; status: PluginAction }) {
       if (state.plugins[uid]) {
         state.plugins[uid].status = status;
         state.lastPluginUpdate = Date.now();
       }
     },
-    SET_CURRENT_CHANNEL(state, channel) {
+    SET_CURRENT_CHANNEL(state, channel: Channel) {
       state.currentChannel = channel;
     },
-    SET_CUSTOM_CHANNEL_URL(state, url) {
+    SET_CUSTOM_CHANNEL_URL(state, url: string) {
       state.customChannelUrl = url;
     },
-    SET_UPDATE_STATUS(state, status) {
+    SET_UPDATE_STATUS(state, status: UpdateStatus) {
       state.updateStatus = status;
     },
   },
@@ -108,7 +138,7 @@ export const manager = {
     /**
      * Check for updates if a check is due, then re-arm the check timer
      */
-    async checkUpdates({ state, dispatch }) {
+    async checkUpdates({ state, dispatch }): Promise<{ success: boolean } | void> {
       try {
         return await managerService.checkUpdates(false);
       } catch (error) {
@@ -122,7 +152,7 @@ export const manager = {
     /**
      * Force update check; the update status shows its result
      */
-    async forceUpdate() {
+    async forceUpdate(): Promise<{ success: boolean } | void> {
       try {
         return await managerService.checkUpdates(true);
       } catch (error) {
@@ -146,7 +176,7 @@ export const manager = {
     /**
      * Set update channel
      */
-    async setUpdateChannel({ commit, state }, channel) {
+    async setUpdateChannel({ commit, state }, channel: Channel) {
       commit('SET_CURRENT_CHANNEL', channel);
 
       try {
@@ -164,14 +194,14 @@ export const manager = {
     /**
      * Get update check interval for specified channel
      */
-    async getUpdateInterval(_, channel) {
+    async getUpdateInterval(_, channel: IntervalKind) {
       return await managerService.getUpdateInterval(channel);
     },
 
     /**
      * Set update check interval for a channel
      */
-    async setUpdateInterval(_, { interval, channel }) {
+    async setUpdateInterval(_, { interval, channel }: { interval: number; channel: IntervalKind }) {
       return await managerService.setUpdateInterval(interval, channel);
     },
 
@@ -187,7 +217,7 @@ export const manager = {
     /**
      * Set custom channel URL
      */
-    async setCustomChannelUrl({ commit }, url) {
+    async setCustomChannelUrl({ commit }, url: string) {
       // Committed before the check, so that a newer edit compares with this URL
       commit('SET_CUSTOM_CHANNEL_URL', url);
       await managerService.setCustomChannelUrl(url);
@@ -206,12 +236,12 @@ export const manager = {
     /**
      * Enable/disable/delete plugin. Reports a failed enable with a toast
      */
-    async managePlugin({ commit, state }, { uid, action }) {
+    async managePlugin({ commit, state }, { uid, action }: { uid: string; action: PluginAction }) {
       // Optimistic UI update
       const previousStatus = state.plugins[uid]?.status;
       commit('UPDATE_PLUGIN_STATUS', { uid, status: action });
 
-      let result;
+      let result: ManagePluginResult | undefined;
       try {
         result = await managerService.managePlugin(uid, action);
       } finally {
@@ -223,6 +253,7 @@ export const manager = {
 
       if (!result.ok) {
         const name = state.plugins[uid]?.name ?? uid;
+        // @ts-expect-error Narrowing by `ok` needs strictNullChecks
         const reason = managerErrorText(result.error);
         new Toasty({ text: l('plugins.toast.enable_failed', name, reason) }).show();
       }
@@ -232,7 +263,7 @@ export const manager = {
     /**
      * Add user scripts (external plugins)
      */
-    async addUserScripts(_, scripts) {
+    async addUserScripts(_, scripts: UserScript[]) {
       return await managerService.addUserScripts(scripts);
     },
 
@@ -240,8 +271,8 @@ export const manager = {
      * Build a backup zip (settings/data/external selected by params).
      * Returns the temp file path and filename for sharing.
      */
-    async exportBackup(_, params) {
-      let webviewStorage = {};
+    async exportBackup(_, params: ExportParams) {
+      let webviewStorage: Record<string, string> = {};
       if (params.data) {
         try {
           const json = await webviewService.evaluate(
@@ -258,14 +289,14 @@ export const manager = {
     /**
      * Inspect a backup zip and report which sections it contains.
      */
-    async inspectBackup(_, path) {
+    async inspectBackup(_, path: string) {
       return await managerService.inspectBackup(path);
     },
 
     /**
      * Restore a backup zip into storage according to params.
      */
-    async importBackup(_, { path, params }) {
+    async importBackup(_, { path, params }: { path: string; params: Partial<BackupParams> }) {
       const result = await managerService.importBackup(path, params);
 
       if (result.webviewStorage && Object.keys(result.webviewStorage).length) {
@@ -285,7 +316,7 @@ export const manager = {
     /**
      * Handle plugin script changes from manager; statuses come with onPluginsViewChanged
      */
-    handlePluginEvent({ dispatch }, event) {
+    handlePluginEvent({ dispatch }, event: PluginEventData) {
       // Reload WebView if user is on settings screen and plugin was changed or removed
       if (event.event === 'update' || event.event === 'remove') {
         const frame = Frame.topmost();
@@ -352,12 +383,13 @@ export const manager = {
     /**
      * Update check status of the current channel, null until the channel reaches the library
      */
-    channelStatus: state =>
+    channelStatus: (state): CheckStatus | null =>
       state.updateStatus?.channel === state.currentChannel ? state.updateStatus.internal : null,
 
     /**
      * Why the last check of the current channel failed, empty if it did not
      */
-    channelError: (_, getters) => statusErrorText(getters.channelStatus),
+    channelError: (_, getters: { channelStatus: CheckStatus | null }) =>
+      statusErrorText(getters.channelStatus),
   },
-};
+} satisfies StoreModule<ManagerState>;

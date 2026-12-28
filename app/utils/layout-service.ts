@@ -1,6 +1,25 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
-import { Observable, Screen } from '@nativescript/core';
+import { Observable, Screen, type EventData, type View } from '@nativescript/core';
+
+export interface LayoutConfig {
+  /** Panel width when docked to the side on wide screens */
+  sidePanelWidth: number;
+  bottomPadding: number;
+}
+
+/** Sizes in DIPs */
+export interface LayoutDimensions {
+  availableWidth: number;
+  availableHeight: number;
+  bottomPadding: number;
+  panelWidth: number;
+}
+
+export interface LayoutChangedEventData extends EventData {
+  dimensions: LayoutDimensions;
+  previousDimensions: LayoutDimensions;
+}
 
 /**
  * LayoutService - Manages application layout calculations based on actual measurements
@@ -9,12 +28,14 @@ import { Observable, Screen } from '@nativescript/core';
  * calculating various layout dimensions based on the current screen state.
  */
 class LayoutService extends Observable {
-  constructor(options = {}) {
+  private config: LayoutConfig;
+  private _dimensions: LayoutDimensions;
+
+  constructor(options: Partial<LayoutConfig> = {}) {
     super();
 
     // Default configuration
     this.config = {
-      // Panel width when docked to the side on wide screens
       sidePanelWidth: 425,
       bottomPadding: 100,
       ...options,
@@ -31,9 +52,9 @@ class LayoutService extends Observable {
 
   /**
    * Get the current layout dimensions
-   * @returns {Object} All calculated layout dimensions
+   * @returns All calculated layout dimensions
    */
-  get dimensions() {
+  get dimensions(): LayoutDimensions {
     return { ...this._dimensions };
   }
 
@@ -41,7 +62,7 @@ class LayoutService extends Observable {
    * Initialize with default screen dimensions
    * Called when component is created but before rootLayout is available
    */
-  initWithDefaults() {
+  initWithDefaults(): void {
     const { widthDIPs, heightDIPs } = Screen.mainScreen;
     this._updateDimensions(widthDIPs, heightDIPs);
   }
@@ -50,9 +71,9 @@ class LayoutService extends Observable {
    * Measure the actual available size from the root container
    * Call this from the layoutChanged event of RootLayout
    *
-   * @param {Object} rootView - Reference to the root NativeView element
+   * @param rootView - Reference to the root NativeView element
    */
-  measureLayout(rootView) {
+  measureLayout(rootView: View | undefined): void {
     if (!rootView) {
       console.error('LayoutService: No rootView provided to measureLayout');
       return;
@@ -76,11 +97,10 @@ class LayoutService extends Observable {
   /**
    * Update all layout dimensions based on the available screen space
    *
-   * @param {number} width - Available width in DIPs
-   * @param {number} height - Available height in DIPs
-   * @private
+   * @param width - Available width in DIPs
+   * @param height - Available height in DIPs
    */
-  _updateDimensions(width, height) {
+  private _updateDimensions(width: number, height: number): void {
     // Store previous values for comparison
     const previousDimensions = { ...this._dimensions };
 
@@ -110,11 +130,9 @@ class LayoutService extends Observable {
    * Panel docks to the side (vs. full width) only when the screen is wide
    * enough to leave the map comparable room. Independent of orientation.
    *
-   * @param {number} width - Available width
-   * @returns {boolean}
-   * @private
+   * @param width - Available width
    */
-  _shouldDockPanelToSide(width) {
+  private _shouldDockPanelToSide(width: number): boolean {
     return width >= this.config.sidePanelWidth * 1.8;
   }
 
@@ -122,34 +140,31 @@ class LayoutService extends Observable {
    * Calculate bottom padding based on available width.
    * A side-docked panel doesn't overlap the content below it, so no padding.
    *
-   * @param {number} width - Available width
-   * @returns {number} Calculated bottom padding
-   * @private
+   * @param width - Available width
+   * @returns Calculated bottom padding
    */
-  _calculateBottomPadding(width) {
+  private _calculateBottomPadding(width: number): number {
     return this._shouldDockPanelToSide(width) ? 0 : this.config.bottomPadding;
   }
 
   /**
    * Calculate panel width based on available width
    *
-   * @param {number} width - Available width
-   * @returns {number} Calculated panel width
-   * @private
+   * @param width - Available width
+   * @returns Calculated panel width
    */
-  _calculatePanelWidth(width) {
+  private _calculatePanelWidth(width: number): number {
     return this._shouldDockPanelToSide(width) ? this.config.sidePanelWidth : width;
   }
 
   /**
    * Check if important dimensions have changed
    *
-   * @param {Object} prev - Previous dimensions
-   * @param {Object} curr - Current dimensions
-   * @returns {boolean} Whether important dimensions have changed
-   * @private
+   * @param prev - Previous dimensions
+   * @param curr - Current dimensions
+   * @returns Whether important dimensions have changed
    */
-  _hasDimensionsChanged(prev, curr) {
+  private _hasDimensionsChanged(prev: LayoutDimensions, curr: LayoutDimensions): boolean {
     return (
       Math.abs(prev.availableWidth - curr.availableWidth) > 1 ||
       Math.abs(prev.availableHeight - curr.availableHeight) > 1 ||
@@ -161,10 +176,10 @@ class LayoutService extends Observable {
   /**
    * Add a listener for layout change events
    *
-   * @param {Function} callback - Function to call when layout changes
-   * @returns {Function} Function to remove the listener
+   * @param callback - Function to call when layout changes
+   * @returns Function to remove the listener
    */
-  addLayoutChangeListener(callback) {
+  addLayoutChangeListener(callback: (data: LayoutChangedEventData) => void): () => void {
     this.on('layoutChanged', callback);
     return () => this.off('layoutChanged', callback);
   }
@@ -173,7 +188,7 @@ class LayoutService extends Observable {
    * Reset the service state
    * Useful when navigating between pages
    */
-  reset() {
+  reset(): void {
     this._dimensions = {
       availableWidth: 0,
       availableHeight: 0,

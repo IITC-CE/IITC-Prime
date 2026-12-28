@@ -1,23 +1,30 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 // Material 3 top app bar and search, Android only.
 
-import { View, Utils } from '@nativescript/core';
+import { View, Utils, type ViewBase } from '@nativescript/core';
+import type { ScreenInsets } from './ui';
 
-const resourceId = (context, name, type) =>
+type BarInsets = Pick<ScreenInsets, 'top' | 'left' | 'right'>;
+
+export interface TopAppBarAction {
+  text: string;
+}
+
+const resourceId = (context: android.content.Context, name: string, type: string) =>
   context.getResources().getIdentifier(name, type, context.getPackageName());
 
 // The app theme predates the M3 surface roles these widgets are colored with, see styles.xml
-const themed = (context, style) =>
+const themed = (context: android.content.Context, style: string) =>
   new androidx.appcompat.view.ContextThemeWrapper(context, resourceId(context, style, 'style'));
 
-const getDrawable = (context, name) => {
+const getDrawable = (context: android.content.Context, name: string) => {
   const id = resourceId(context, name, 'drawable');
   return id ? androidx.appcompat.content.res.AppCompatResources.getDrawable(context, id) : null;
 };
 
 // The first shown view in the tree that scrolls vertically
-const findVerticalScroll = view => {
+const findVerticalScroll = (view: android.view.View): android.view.View | null => {
   if (!view.isShown()) return null;
   if (view.canScrollVertically(1) || view.canScrollVertically(-1)) return view;
   if (!(view instanceof android.view.ViewGroup)) return null;
@@ -33,6 +40,18 @@ const findVerticalScroll = view => {
  * Events: navigationTap, actionTap ({ index }).
  */
 export class TopAppBar extends View {
+  nativeViewProtected: com.google.android.material.appbar.AppBarLayout;
+  search: boolean;
+  navigationText: string;
+  bar:
+    | com.google.android.material.search.SearchBar
+    | com.google.android.material.appbar.MaterialToolbar
+    | null;
+  _title: string;
+  _hint: string;
+  _actions: TopAppBarAction[];
+  _actionRow: android.widget.LinearLayout | null;
+
   constructor() {
     super();
     this.search = false;
@@ -42,32 +61,33 @@ export class TopAppBar extends View {
     this._actions = [];
   }
 
-  get title() {
+  get title(): string {
     return this._title;
   }
-  set title(value) {
+  set title(value: string) {
     this._title = value || '';
     if (this.bar && !this.search) this.bar.setTitle(this._title);
   }
 
-  get hint() {
+  get hint(): string {
     return this._hint;
   }
-  set hint(value) {
+  set hint(value: string) {
     this._hint = value || '';
-    if (this.bar && this.search) this.bar.setHint(this._hint);
+    if (this.bar && this.search)
+      (this.bar as com.google.android.material.search.SearchBar).setHint(this._hint);
   }
 
-  // [{ text }], shown as text buttons
-  get actions() {
+  // Shown as text buttons
+  get actions(): TopAppBarAction[] {
     return this._actions;
   }
-  set actions(value) {
+  set actions(value: TopAppBarAction[]) {
     this._actions = value || [];
     this._updateActions();
   }
 
-  createNativeView() {
+  createNativeView(): com.google.android.material.appbar.AppBarLayout {
     const context = themed(this._context, 'AppTopBarOverlay');
     const appBar = new com.google.android.material.appbar.AppBarLayout(context);
     appBar.setLiftable(true);
@@ -85,15 +105,16 @@ export class TopAppBar extends View {
     // Lifts while the page below is scrolled. Outside a CoordinatorLayout the bar can't follow a
     // scrolling view, but the window reports every scroll. A new listener per attach: once removed,
     // nothing on the Java side keeps the old one.
-    let scrollListener = null;
+    let scrollListener: android.view.ViewTreeObserver.OnScrollChangedListener | null = null;
     // Looked up again only once it's gone: walking the page on every scrolled frame is too slow
-    let scrollingView = null;
+    let scrollingView: android.view.View | null = null;
     appBar.addOnAttachStateChangeListener(
       new android.view.View.OnAttachStateChangeListener({
-        onViewAttachedToWindow(view) {
+        onViewAttachedToWindow(view: com.google.android.material.appbar.AppBarLayout) {
           scrollListener = new android.view.ViewTreeObserver.OnScrollChangedListener({
             onScrollChanged() {
-              if (!scrollingView?.isShown()) scrollingView = findVerticalScroll(view.getParent());
+              if (!scrollingView?.isShown())
+                scrollingView = findVerticalScroll(view.getParent() as android.view.ViewGroup);
               view.setLifted(!!scrollingView?.canScrollVertically(-1));
             },
           });
@@ -109,7 +130,7 @@ export class TopAppBar extends View {
     return appBar;
   }
 
-  initNativeView() {
+  initNativeView(): void {
     super.initNativeView();
     const bar = this.bar;
     const owner = new WeakRef(this);
@@ -124,26 +145,29 @@ export class TopAppBar extends View {
         },
       })
     );
-    if (this.search) bar.setHint(this._hint);
+    if (this.search) (bar as com.google.android.material.search.SearchBar).setHint(this._hint);
     else bar.setTitle(this._title);
     this._updateActions();
   }
 
-  disposeNativeView() {
+  disposeNativeView(): void {
     this.bar = null;
     this._actionRow = null;
     super.disposeNativeView();
   }
 
   /** Status bar and side insets, in DIP: the page consumes them, so the bar pads itself */
-  setInsets({ top, left, right }) {
+  setInsets({ top, left, right }: BarInsets): void {
     const toPx = Utils.layout.toDevicePixels;
     // SearchView opens from the search bar's position within its parent, so the insets go there
     this._actionRow?.setPadding(toPx(left), toPx(top), toPx(right), 0);
   }
 
   // M3 text buttons rather than menu items, whose ripple is a circle sized for an icon
-  _createActionButton(action, index) {
+  _createActionButton(
+    action: TopAppBarAction,
+    index: number
+  ): com.google.android.material.button.MaterialButton {
     const button = new com.google.android.material.button.MaterialButton(this.bar.getContext());
     button.setText(action.text);
     const owner = new WeakRef(this);
@@ -158,7 +182,7 @@ export class TopAppBar extends View {
     return button;
   }
 
-  _updateActions() {
+  _updateActions(): void {
     const row = this._actionRow;
     if (!row) return;
     row.removeViews(1, row.getChildCount() - 1);
@@ -176,31 +200,36 @@ export class TopAppBar extends View {
  * Events: textChange ({ value }), stateChange ({ state }: SHOWING, SHOWN, HIDING, HIDDEN).
  */
 export class SearchView extends View {
+  nativeViewProtected: com.google.android.material.search.SearchView;
+  _hint: string;
+  _content: View | null;
+  _toolbarPadding: [left: number, right: number] | undefined;
+
   constructor() {
     super();
     this._hint = '';
     this._content = null;
   }
 
-  get hint() {
+  get hint(): string {
     return this._hint;
   }
-  set hint(value) {
+  set hint(value: string) {
     this._hint = value || '';
     this.nativeViewProtected?.setHint(this._hint);
   }
 
-  get isShowing() {
+  get isShowing(): boolean {
     return !!this.nativeViewProtected?.isShowing();
   }
 
-  createNativeView() {
+  createNativeView(): com.google.android.material.search.SearchView {
     return new com.google.android.material.search.SearchView(
       themed(this._context, 'AppSearchViewOverlay')
     );
   }
 
-  initNativeView() {
+  initNativeView(): void {
     super.initNativeView();
     const searchView = this.nativeViewProtected;
     const owner = new WeakRef(this);
@@ -243,7 +272,7 @@ export class SearchView extends View {
    * Status bar and side insets, in DIP: the page consumes window insets, so the view's own
    * listeners on the status bar spacer and the toolbar would see 0
    */
-  setInsets({ top, left, right }) {
+  setInsets({ top, left, right }: BarInsets): void {
     const searchView = this.nativeViewProtected;
     if (!searchView) return;
     const ViewCompat = androidx.core.view.ViewCompat;
@@ -272,31 +301,33 @@ export class SearchView extends View {
     );
   }
 
-  setupWithSearchBar(topAppBar) {
+  setupWithSearchBar(topAppBar: TopAppBar): void {
     if (topAppBar?.search && topAppBar.bar) {
-      this.nativeViewProtected?.setupWithSearchBar(topAppBar.bar);
+      this.nativeViewProtected?.setupWithSearchBar(
+        topAppBar.bar as com.google.android.material.search.SearchBar
+      );
     }
   }
 
-  hide() {
+  hide(): void {
     this.nativeViewProtected?.hide();
   }
 
-  clearText() {
+  clearText(): void {
     this.nativeViewProtected?.clearText();
   }
 
-  eachChild(callback) {
+  eachChild(callback: (child: ViewBase) => boolean): void {
     if (this._content) callback(this._content);
   }
 
-  _addChildFromBuilder(_name, value) {
+  _addChildFromBuilder(_name: string, value: View): void {
     this._content = value;
     this._addView(value);
   }
 
   // SearchView.addView places children into its results container
-  _addViewToNativeVisualTree(child) {
+  _addViewToNativeVisualTree(child: ViewBase): boolean {
     super._addViewToNativeVisualTree(child);
     const searchView = this.nativeViewProtected;
     if (!searchView || !child.nativeViewProtected) return false;
@@ -304,13 +335,13 @@ export class SearchView extends View {
     return true;
   }
 
-  _removeView(view) {
+  _removeView(view: ViewBase): void {
     if (view === this._content) this._content = null;
     super._removeView(view);
   }
 
   // Also runs when the native views are torn down while the child stays, so _content is kept
-  _removeViewFromNativeVisualTree(child) {
+  _removeViewFromNativeVisualTree(child: ViewBase): void {
     const nativeChild = child.nativeViewProtected;
     nativeChild?.getParent()?.removeView(nativeChild);
     super._removeViewFromNativeVisualTree(child);

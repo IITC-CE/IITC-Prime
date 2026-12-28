@@ -83,11 +83,14 @@ import { confirm } from '@/utils/dialogs';
 import { downloadPlugin, parsePlugin, installPlugin } from '@/utils/manager/plugin-installer';
 import { readFileContent } from '@/utils/file-manager';
 import { showSheet } from '@/utils/platform/ui';
+import type { PluginInfo, PluginInfoDict } from '@/utils/manager/types';
 import SettingsBase from './SettingsBase.vue';
 import AddPluginSheet from './components/AddPluginSheet.vue';
 import PluginInfoSheet from './components/PluginInfoSheet.vue';
 import CategoriesList from './components/plugins/CategoriesList.vue';
 import PluginsList from './components/plugins/PluginsList.vue';
+
+type AddPluginResult = { type: 'url'; url: string } | { type: 'file'; path: string };
 
 export default {
   name: 'PluginsView',
@@ -156,7 +159,7 @@ export default {
         return [];
       }
 
-      let plugins = Object.values(this.allPlugins);
+      let plugins: PluginInfo[] = Object.values(this.allPlugins);
 
       if (this.activeCategory !== 'All') {
         plugins = plugins.filter(p => p.category === this.activeCategory);
@@ -176,7 +179,7 @@ export default {
       }
 
       // Collect categories from plugins and mark new ones
-      Object.entries(this.allPlugins).forEach(([, plugin]) => {
+      Object.entries(this.allPlugins as PluginInfoDict).forEach(([, plugin]) => {
         const category = plugin.category || 'Misc';
 
         if (!result[category]) {
@@ -206,7 +209,7 @@ export default {
     ...mapActions('manager', ['loadPlugins', 'managePlugin']),
 
     async showPluginInfo(plugin) {
-      const result = await showSheet(this, PluginInfoSheet, {
+      const result = await showSheet<'delete'>(this, PluginInfoSheet, {
         props: { plugin },
       });
 
@@ -216,7 +219,7 @@ export default {
     },
 
     async openAddPlugin() {
-      const pending = await showSheet(this, AddPluginSheet, {
+      const pending = await showSheet<AddPluginResult>(this, AddPluginSheet, {
         android: {
           // The dialog inherits adjustNothing from the activity; override so the sheet
           // resizes above the keyboard when the URL text field is focused.
@@ -246,9 +249,9 @@ export default {
     },
 
     async confirmInstallPlugin(loaderFn) {
-      const pluginState = reactive({ loading: true });
+      const pluginState = reactive<{ loading: boolean; loadError?: string }>({ loading: true });
 
-      const sheetPromise = showSheet(this, PluginInfoSheet, {
+      const sheetPromise = showSheet<'install'>(this, PluginInfoSheet, {
         props: { plugin: pluginState, installMode: true },
       });
 
@@ -323,9 +326,9 @@ export default {
           category.includes(normalizedQuery)
         ) {
           const score = Math.max(
-            fuzzysearch(query, plugin.name || ''),
-            fuzzysearch(query, plugin.description || ''),
-            fuzzysearch(query, plugin.category || '')
+            fuzzysearch(query, plugin.name || '') as number,
+            fuzzysearch(query, plugin.description || '') as number,
+            fuzzysearch(query, plugin.category || '') as number
           );
 
           if (score > 0) {

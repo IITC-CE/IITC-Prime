@@ -9,7 +9,7 @@ import { writeTextFile } from '@/utils/platform/text-file';
 
 // Runs in the manager worker before the manager starts. A file already there is newer than the
 // settings copy. A key that fails to move stays in the settings until the next launch.
-export const moveCodeToFiles = () => {
+export const moveCodeToFiles = (): void => {
   for (const key of ApplicationSettings.getAllKeys()) {
     if (!isFileKey(key)) continue;
     try {

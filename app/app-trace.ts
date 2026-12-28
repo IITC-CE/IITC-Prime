@@ -1,13 +1,13 @@
 // Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
-import { Trace } from '@nativescript/core';
+import { Trace, type TraceWriter } from '@nativescript/core';
 import store from './store';
 
 /**
  * Check if a log message is intended only for external developer debugging
  * and should not be displayed in the in-app debug console
  */
-function isDeveloperOnlyLog(message) {
+function isDeveloperOnlyLog(message: unknown): boolean {
   return (
     typeof message === 'string' &&
     (message.startsWith('{NSVue') ||
@@ -20,7 +20,7 @@ function isDeveloperOnlyLog(message) {
 /**
  * Format log arguments to string representation consistently across all log types
  */
-function formatLogArguments(args) {
+function formatLogArguments(args: unknown[]): string {
   return args
     .map(arg => {
       if (arg === null) return 'null';
@@ -46,8 +46,8 @@ function formatLogArguments(args) {
 /**
  * Factory function to create console method wrappers
  */
-function createConsoleWrapper(originalMethod, logType) {
-  return function (...args) {
+function createConsoleWrapper(originalMethod: (...args: unknown[]) => void, logType: string) {
+  return function (...args: unknown[]) {
     const message = formatLogArguments(args);
 
     // Call original method to maintain development visibility
@@ -74,7 +74,7 @@ function createConsoleWrapper(originalMethod, logType) {
 /**
  * Initialize Trace system to capture application logs
  */
-export function initializeTracing() {
+export function initializeTracing(): void {
   // Define trace categories we want to capture
   Trace.addCategories(Trace.categories.Debug);
   Trace.addCategories(Trace.categories.Error);
@@ -90,9 +90,9 @@ export function initializeTracing() {
   };
 
   // Create custom trace writer that will forward logs to our store
-  const DebugConsoleTraceWriter = {
-    write(message, category, type) {
-      let logType;
+  const DebugConsoleTraceWriter: TraceWriter = {
+    write(message: string | Error, category, type) {
+      let logType: string;
 
       switch (type) {
         case Trace.messageType.error:

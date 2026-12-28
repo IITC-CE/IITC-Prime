@@ -92,7 +92,7 @@ export default {
     type: {
       type: String,
       required: true,
-      validator: value => ['nav', 'switch', 'action', 'value', 'link'].includes(value),
+      validator: (value: string) => ['nav', 'switch', 'action', 'value', 'link'].includes(value),
     },
 
     // Switch-specific props

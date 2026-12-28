@@ -71,6 +71,7 @@
 </template>
 
 <script lang="ts">
+import type { PropType } from 'vue';
 import { isAndroid } from '@nativescript/core';
 import { attachBackHandler, detachBackHandler, goBack } from '@/utils/platform/navigation';
 import {
@@ -106,9 +107,9 @@ export default {
       type: String,
       default: 'Search...',
     },
-    // [{ id, text }]: text buttons at the trailing end of the bar
+    // Text buttons at the trailing end of the bar
     actions: {
-      type: Array,
+      type: Array as PropType<{ id: string; text: string }[]>,
       default: () => [],
     },
   },
@@ -133,7 +134,7 @@ export default {
 
     contentInsetStyle() {
       const base = 16; // $spacing-m
-      const style = {
+      const style: { paddingLeft: number; paddingRight: number; paddingBottom?: number } = {
         paddingLeft: base + this.leftInset,
         paddingRight: base + this.rightInset,
       };

@@ -1,12 +1,12 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { isAndroid, isIOS } from '@nativescript/core';
 
 /**
  * Clear all cookies from WebView
- * @returns {Promise<boolean>} Success status
+ * @returns Success status
  */
-export async function clearWebViewCookies() {
+export async function clearWebViewCookies(): Promise<boolean> {
   try {
     if (isAndroid) {
       return await clearAndroidCookies();
@@ -23,7 +23,7 @@ export async function clearWebViewCookies() {
 /**
  * Clear cookies on Android
  */
-async function clearAndroidCookies() {
+async function clearAndroidCookies(): Promise<boolean> {
   return new Promise(resolve => {
     try {
       const CookieManager = android.webkit.CookieManager.getInstance();
@@ -31,6 +31,7 @@ async function clearAndroidCookies() {
         new android.webkit.ValueCallback({
           onReceiveValue: success => {
             console.log('[Android] Cookies cleared:', success);
+            // @ts-expect-error typed as java.lang.Boolean, which the runtime converts to a JS boolean
             resolve(success);
           },
         })
@@ -45,13 +46,14 @@ async function clearAndroidCookies() {
 /**
  * Clear cookies on iOS
  */
-async function clearIOSCookies() {
+async function clearIOSCookies(): Promise<boolean> {
   return new Promise(resolve => {
     try {
       const dataStore = WKWebsiteDataStore.defaultDataStore();
       const dataTypes = NSSet.setWithArray([WKWebsiteDataTypeCookies]);
       const dateFrom = NSDate.dateWithTimeIntervalSince1970(0);
 
+      // @ts-expect-error typed as a JS Date, but an NSDate works as well
       dataStore.removeDataOfTypesModifiedSinceCompletionHandler(dataTypes, dateFrom, () => {
         console.log('[iOS] Cookies cleared');
         resolve(true);

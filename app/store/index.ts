@@ -1,6 +1,7 @@
-// Copyright (C) 2021-2025 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { createStore } from 'vuex';
+import type { AppStore, RootState } from './types';
 import { ui } from './modules/ui';
 import { navigation } from './modules/navigation';
 import { map } from './modules/map';
@@ -10,7 +11,7 @@ import { settings } from './modules/settings';
 
 const debug_enabled = process.env.NODE_ENV !== 'production';
 
-export default createStore({
+export default createStore<RootState>({
   modules: {
     ui,
     navigation,
@@ -19,5 +20,5 @@ export default createStore({
     manager,
     settings,
   },
-  strict: debug_enabled
-});
+  strict: debug_enabled,
+}) as AppStore;

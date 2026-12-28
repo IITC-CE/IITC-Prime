@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 // OpenStreetMap tile servers require a User-Agent that names the app, and a WebView can
 // only send its browser one. Leaflet tile URLs on these hosts are rewritten to
@@ -12,18 +12,16 @@ export const TILE_PROXY_HOSTS = ['openstreetmap.org', 'openstreetmap.fr'];
 
 /**
  * User-Agent the native proxy sends to tile servers
- * @param {string} version - App version name
- * @returns {string}
+ * @param version - App version name
  */
-export const tileProxyUserAgent = version =>
+export const tileProxyUserAgent = (version: string): string =>
   `IITC-Prime/${version} (+https://github.com/IITC-CE/IITC-Prime)`;
 
 /**
  * Page script that rewrites tile URLs of every L.TileLayer. Runs before IITC core,
  * so it waits for Leaflet to assign window.L.
- * @returns {string}
  */
-export const buildTileProxyScript = () => `(function () {
+export const buildTileProxyScript = (): string => `(function () {
   if (window.__iitcTileProxy) return;
   window.__iitcTileProxy = true;
 

@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 /**
  * Backup ZIP packing/unpacking.
@@ -8,36 +8,45 @@
  */
 
 import JSZip from 'jszip';
+import type { BackupData } from 'lib-iitc-manager';
+
+export interface AppBackupData extends BackupData {
+  data: BackupData['data'] & {
+    /** localStorage of the Intel page */
+    webview_storage?: Record<string, string>;
+  };
+}
+
+export interface BackupInfo {
+  has_settings: boolean;
+  has_data: boolean;
+  has_external: boolean;
+}
 
 export const BACKUP_JSON_NAME = 'iitc.json';
 
 // `shared` is the current format; channel names are kept to read older backups.
 const EXTERNAL_GROUPS = ['shared', 'release', 'beta', 'custom'];
 
-const pad = n => (n < 10 ? `0${n}` : `${n}`);
+const pad = (n: number): string => (n < 10 ? `0${n}` : `${n}`);
 
 /**
  * Formats a date as `YYYY-MM-DD_HH.MM.SS` for backup filenames.
- * @param {Date} date
- * @returns {string}
  */
-export const formatDate = date =>
+export const formatDate = (date: Date): string =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}_` +
   `${pad(date.getHours())}.${pad(date.getMinutes())}.${pad(date.getSeconds())}`;
 
 /**
  * Default filename for a freshly created backup.
- * @returns {string}
  */
-export const backupFilename = () => `iitc-backup_${formatDate(new Date())}.zip`;
+export const backupFilename = (): string => `iitc-backup_${formatDate(new Date())}.zip`;
 
 /**
  * Packs a backup object (as produced by manager.getBackupData) into a zip,
  * returned as base64 for native file writing (see exportBackup in the worker).
- * @param {{ data: object, external_plugins: object }} backup
- * @returns {Promise<string>}
  */
-export const createBackupZip = async backup => {
+export const createBackupZip = async (backup: AppBackupData): Promise<string> => {
   const zip = new JSZip();
 
   zip.file(BACKUP_JSON_NAME, JSON.stringify(backup.data ?? {}));
@@ -54,13 +63,12 @@ export const createBackupZip = async backup => {
 
 /**
  * Parses a backup zip into the object shape expected by manager.setBackupData.
- * @param {ArrayBuffer} arrayBuffer
- * @returns {Promise<{ data: object, external_plugins: object }>}
  */
-export const parseBackupZip = async arrayBuffer => {
-  const backup = {
+export const parseBackupZip = async (arrayBuffer: ArrayBuffer): Promise<AppBackupData> => {
+  const backup: AppBackupData = {
     external_plugins: {},
-    data: {},
+    // Stays empty if the zip has no iitc.json
+    data: {} as AppBackupData['data'],
   };
 
   const zip = await JSZip.loadAsync(arrayBuffer);
@@ -90,17 +98,15 @@ export const parseBackupZip = async arrayBuffer => {
   return backup;
 };
 
-const isNonEmptyObject = value =>
+const isNonEmptyObject = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && Object.keys(value).length !== 0;
 
 /**
  * Reports which sections a parsed backup actually contains, so the UI can
  * enable only the relevant import options.
- * @param {{ data: object, external_plugins: object }} backup
- * @returns {{ has_settings: boolean, has_data: boolean, has_external: boolean }}
  */
-export const getBackupInfo = backup => {
-  const data = backup?.data ?? {};
+export const getBackupInfo = (backup: AppBackupData): BackupInfo => {
+  const data: Partial<AppBackupData['data']> = backup?.data ?? {};
   const external = backup?.external_plugins ?? {};
 
   return {

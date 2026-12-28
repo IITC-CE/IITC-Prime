@@ -1,26 +1,67 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
-import { isIOS, Length, Utils } from '@nativescript/core';
+import {
+  isIOS,
+  Length,
+  Utils,
+  type Color,
+  type GestureEventData,
+  type View,
+} from '@nativescript/core';
+import type { ViewEventData } from './ui';
+
+export interface ContextMenuAction {
+  title: string;
+  /** SF Symbol, iOS */
+  icon?: string;
+  destructive?: boolean;
+  onSelect: () => void;
+}
+
+export interface ContextMenuEventData extends ViewEventData {
+  /** Android */
+  title: string;
+  actions: ContextMenuAction[];
+}
+
+type ContextMenuDelegate = NSObject &
+  UIContextMenuInteractionDelegate & {
+    owner?: WeakRef<View>;
+    preview?: UITargetedPreview | null;
+    selected?: boolean;
+  };
+
+interface ViewWithMenu extends View {
+  _menuDelegate?: ContextMenuDelegate;
+  _menuInteraction?: UIContextMenuInteraction;
+}
 
 // Asked on each long press: a list reuses rows for other items
-const getMenu = view => {
-  const args = { eventName: 'contextMenu', object: view, title: '', actions: [] };
+const getMenu = (view: View) => {
+  const args: ContextMenuEventData = {
+    eventName: 'contextMenu',
+    object: view,
+    title: '',
+    actions: [],
+  };
   view.notify(args);
   return args;
 };
 
 // In UIRectCorner bit order
-const CORNERS = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'];
+const CORNERS = ['TopLeft', 'TopRight', 'BottomLeft', 'BottomRight'] as const;
 
 // A snapshot, not the row: the system hides the row until the menu closes, and a list changed by
 // an action reuses that hidden row for other items. It keeps the row's own corners, not the
 // system's rounded rect
-const rowPreview = view => {
-  const nativeView = view.nativeViewProtected;
+const rowPreview = (view: View) => {
+  const nativeView: UIView = view.nativeViewProtected;
   const window = nativeView.window;
   if (!window) return null;
-  const dip = px => Utils.layout.toDeviceIndependentPixels(px);
-  const radii = CORNERS.map(c => dip(Length.toDevicePixels(view.style[`border${c}Radius`], 0)));
+  const dip = (px: number) => Utils.layout.toDeviceIndependentPixels(px);
+  const radii = CORNERS.map(c =>
+    dip(Length.toDevicePixels(view.style[`border${c}Radius` as const], 0))
+  );
   const rounded = radii.reduce((mask, r, index) => (r > 0 ? mask | (1 << index) : mask), 0);
   const radius = Math.max(...radii);
   const { width, height } = nativeView.bounds.size;
@@ -34,7 +75,7 @@ const rowPreview = view => {
   );
   const parameters = UIPreviewParameters.new();
   // Otherwise the corners the row rounds itself are drawn black
-  parameters.backgroundColor = view.backgroundColor?.ios ?? null;
+  parameters.backgroundColor = (view.backgroundColor as Color | null | undefined)?.ios ?? null;
   parameters.visiblePath = UIBezierPath.bezierPathWithRoundedRectByRoundingCornersCornerRadii(
     rect,
     rounded,
@@ -47,11 +88,11 @@ const rowPreview = view => {
   return UITargetedPreview.alloc().initWithViewParametersTarget(snapshot, parameters, target);
 };
 
-let MenuDelegate;
+let MenuDelegate: { new: () => ContextMenuDelegate } | undefined;
 const getDelegateClass = () =>
   (MenuDelegate ??= NSObject.extend(
     {
-      contextMenuInteractionConfigurationForMenuAtLocation() {
+      contextMenuInteractionConfigurationForMenuAtLocation(this: ContextMenuDelegate) {
         const view = this.owner?.deref();
         const actions = view ? getMenu(view).actions : [];
         if (!actions.length) return null;
@@ -80,10 +121,10 @@ const getDelegateClass = () =>
             )
         );
       },
-      contextMenuInteractionPreviewForHighlightingMenuWithConfiguration() {
+      contextMenuInteractionPreviewForHighlightingMenuWithConfiguration(this: ContextMenuDelegate) {
         return this.preview;
       },
-      contextMenuInteractionPreviewForDismissingMenuWithConfiguration() {
+      contextMenuInteractionPreviewForDismissingMenuWithConfiguration(this: ContextMenuDelegate) {
         const preview = this.preview;
         this.preview = null;
         // After an action, which may move or remove the row, the menu fades out in place
@@ -93,9 +134,9 @@ const getDelegateClass = () =>
     { protocols: [UIContextMenuInteractionDelegate] }
   ));
 
-const addMenuInteraction = args => {
-  const view = args.object;
-  const nativeView = view.nativeViewProtected;
+const addMenuInteraction = (args: ViewEventData) => {
+  const view: ViewWithMenu = args.object;
+  const nativeView: UIView = view.nativeViewProtected;
   if (view._menuInteraction?.view === nativeView) return;
   // The interaction keeps its delegate weakly
   view._menuDelegate = getDelegateClass().new();
@@ -107,11 +148,11 @@ const addMenuInteraction = args => {
 };
 
 // A dialog, as Android shows a list row's context menu
-const showMenuDialog = args => {
-  const view = args.object;
+const showMenuDialog = (args: GestureEventData) => {
+  const view = args.object as View;
   const menu = getMenu(view);
   if (!menu.actions.length) return;
-  const nativeView = view.nativeViewProtected;
+  const nativeView: android.view.View = view.nativeViewProtected;
   nativeView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
   new com.google.android.material.dialog.MaterialAlertDialogBuilder(nativeView.getContext())
     .setTitle(menu.title)

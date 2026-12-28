@@ -1,16 +1,16 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
-import { fetchResource, parseMeta } from 'lib-iitc-manager';
+import { fetchResource, parseMeta, type PluginMeta, type UserScript } from 'lib-iitc-manager';
 import { toRaw } from 'vue';
 import store from '@/store';
 
 /**
  * Download plugin code from URL
- * @param {string} url - Plugin URL
- * @returns {Promise<{ code: string, filename: string }>}
+ * @param url - Plugin URL
  */
-export async function downloadPlugin(url) {
-  const { data: code } = await fetchResource(url);
+export async function downloadPlugin(url: string): Promise<{ code: string; filename: string }> {
+  // A string, since parseJSON is not set
+  const { data: code } = (await fetchResource(url)) as { data: string | null };
   if (!code) {
     throw new Error('Failed to download plugin. Check the URL and try again.');
   }
@@ -20,12 +20,11 @@ export async function downloadPlugin(url) {
 
 /**
  * Validate plugin code and extract metadata.
- * @param {string} code - Plugin JavaScript source code
- * @param {string} [filename] - Original filename
- * @returns {{ meta: Object, code: string }}
- * @throws {Error} if code is not a valid userscript
+ * @param code - Plugin JavaScript source code
+ * @param filename - Original filename
+ * @throws if code is not a valid userscript
  */
-export function parsePlugin(code, filename) {
+export function parsePlugin(code: string, filename?: string): UserScript {
   // Strip NUL bytes from FAT32/exFAT cluster-padding when reading files via Android ContentResolver
   code = code.replaceAll('\x00', '');
 
@@ -43,9 +42,9 @@ export function parsePlugin(code, filename) {
 
 /**
  * Install a previously parsed plugin into the store.
- * @param {Object} meta - Plugin metadata from parsePlugin
- * @param {string} code - Plugin source code from parsePlugin
+ * @param meta - Plugin metadata from parsePlugin
+ * @param code - Plugin source code from parsePlugin
  */
-export async function installPlugin(meta, code) {
+export async function installPlugin(meta: PluginMeta, code: string): Promise<void> {
   await store.dispatch('manager/addUserScripts', [{ meta: toRaw(meta), code }]);
 }

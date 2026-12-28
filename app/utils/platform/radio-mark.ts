@@ -1,11 +1,11 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { Color, Property, View, booleanConverter, isIOS } from '@nativescript/core';
 import { ACCENT_COLOR } from './ui';
 
 const accent = new Color(ACCENT_COLOR);
 
-const checkedProperty = new Property({
+const checkedProperty = new Property<RadioMark, boolean>({
   name: 'checked',
   defaultValue: false,
   valueConverter: booleanConverter,
@@ -16,11 +16,16 @@ const checkedProperty = new Property({
  * a Material radio button on Android. The row takes the taps and is read by screen readers.
  */
 export class RadioMark extends View {
-  createNativeView() {
+  checked: boolean;
+
+  createNativeView(): UIImageView | com.google.android.material.radiobutton.MaterialRadioButton {
     if (isIOS) {
       const view = UIImageView.alloc().initWithImage(UIImage.systemImageNamed('checkmark'));
       view.preferredSymbolConfiguration =
-        UIImageSymbolConfiguration.configurationWithPointSizeWeight(17, UIImageSymbolWeight.Semibold);
+        UIImageSymbolConfiguration.configurationWithPointSizeWeight(
+          17,
+          UIImageSymbolWeight.Semibold
+        );
       view.tintColor = accent.ios;
       view.hidden = true;
       return view;
@@ -36,7 +41,7 @@ export class RadioMark extends View {
     return radio;
   }
 
-  [checkedProperty.setNative](value) {
+  [checkedProperty.setNative](value: boolean): void {
     if (isIOS) this.nativeViewProtected.hidden = !value;
     else this.nativeViewProtected.setChecked(value);
   }

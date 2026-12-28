@@ -1,9 +1,9 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { action } from '~/utils/dialogs';
 import { l } from '@nativescript-community/l';
 import { isIOS } from '@nativescript/core';
-import { shareContent, getMapAppsIOS } from '~/utils/platform/system';
+import { shareContent, getMapAppsIOS, type ShareAction } from '~/utils/platform/system';
 import { copyToClipboard } from '~/utils/clipboard';
 
 /**
@@ -14,12 +14,12 @@ import { copyToClipboard } from '~/utils/clipboard';
  * Based on approach from:
  * https://github.com/IITC-CE/ingress-intel-total-conversion/pull/817
  *
- * @param {string} guid - Portal's globally unique identifier
- * @param {number} lat - Latitude of the portal
- * @param {number} lng - Longitude of the portal
- * @returns {string} URL that opens Ingress with portal details
+ * @param guid - Portal's globally unique identifier
+ * @param lat - Latitude of the portal
+ * @param lng - Longitude of the portal
+ * @returns URL that opens Ingress with portal details
  */
-const makeIngressLink = (guid, lat, lng) => {
+const makeIngressLink = (guid: string | null, lat: number, lng: number): string => {
   const base = 'https://link.ingress.com/';
 
   // Define URL components
@@ -49,14 +49,20 @@ const makeIngressLink = (guid, lat, lng) => {
 
 /**
  * Shows a dialog with location sharing options
- * @param {number} lat - Latitude
- * @param {number} lng - Longitude
- * @param {string} title - Optional location title
- * @param {boolean} isPortal - Whether this location is a portal
- * @param {string} guid - Portal's globally unique identifier
- * @returns {Promise<boolean>} Success status
+ * @param lat - Latitude
+ * @param lng - Longitude
+ * @param title - Optional location title
+ * @param isPortal - Whether this location is a portal
+ * @param guid - Portal's globally unique identifier
+ * @returns Success status
  */
-export const showLocationShareOptions = (lat, lng, title = '', isPortal = false, guid = '') => {
+export const showLocationShareOptions = (
+  lat: number,
+  lng: number,
+  title: string = '',
+  isPortal: boolean = false,
+  guid: string | null = ''
+): Promise<boolean> => {
   try {
     // Android lets the system chooser pick a map app; iOS has no equivalent,
     // so each installed map app gets its own entry
@@ -69,7 +75,7 @@ export const showLocationShareOptions = (lat, lng, title = '', isPortal = false,
           },
         ];
 
-    const shareActions = [
+    const shareActions: ShareAction[] = [
       {
         label: l('share.action.text'),
         open: () => {

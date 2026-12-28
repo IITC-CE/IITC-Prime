@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 // Whole-file text I/O for values of several megabytes. Android reads bytes and decodes them in one
 // call: File.readTextSync takes over 100 ms for 3 MB there.
@@ -6,10 +6,9 @@
 import { isAndroid } from '@nativescript/core';
 
 /**
- * @param {string} filePath An existing UTF-8 file
- * @returns {string}
+ * @param filePath An existing UTF-8 file
  */
-export const readTextFile = filePath => {
+export const readTextFile = (filePath: string): string => {
   if (!isAndroid) {
     return String(NSString.stringWithContentsOfFileEncodingError(filePath, NSUTF8StringEncoding));
   }
@@ -25,10 +24,8 @@ export const readTextFile = filePath => {
 
 /**
  * Replaces the file in one step, so a crash leaves either the old text or the new one.
- * @param {string} filePath
- * @param {string} text
  */
-export const writeTextFile = (filePath, text) => {
+export const writeTextFile = (filePath: string, text: string): void => {
   if (!isAndroid) {
     NSString.stringWithString(text).writeToFileAtomicallyEncodingError(
       filePath,

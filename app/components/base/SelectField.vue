@@ -37,7 +37,7 @@
 
 <script lang="ts">
 import { isIOS } from '@nativescript/core';
-import { RadioDialog } from 'nativescript-radio-dialog';
+import { RadioDialog, type RadioDialogOptions } from 'nativescript-radio-dialog';
 import { pressFeedback } from '@/utils/platform/ui';
 
 export default {
@@ -113,7 +113,7 @@ export default {
      */
     async showSelectDialog() {
       try {
-        const options = {
+        const options: RadioDialogOptions = {
           title: this.title,
           items: this.itemTexts,
           selectedIndex: this.currentSelectedIndex >= 0 ? this.currentSelectedIndex : undefined,

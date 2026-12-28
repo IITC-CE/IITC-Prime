@@ -7,6 +7,16 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+// Layers with complete types; keep in step with tsconfig.logic.json, which leaves out app.ts
+// because it imports the components
+const typedLayers = [
+  'app/store/**',
+  'app/utils/**',
+  'app/app.ts',
+  'app/app-trace.ts',
+  'app/sentry.ts',
+];
+
 export default defineConfig(
   globalIgnores([
     '**/node_modules/',
@@ -54,6 +64,13 @@ export default defineConfig(
     rules: {
       // Left to the type checker, which knows the native globals
       'no-undef': 'off',
+    },
+  },
+  {
+    files: typedLayers,
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/explicit-module-boundary-types': 'error',
     },
   },
   {

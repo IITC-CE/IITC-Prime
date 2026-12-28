@@ -1,5 +1,6 @@
-// Copyright (C) 2025-2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
+import type { AWebView } from '@nativescript-community/ui-webview';
 import { File, knownFolders, path } from '@nativescript/core';
 
 /**
@@ -104,9 +105,9 @@ const DEBUG_BRIDGE_SCRIPT_FILENAME = 'iitc-debug-bridge.js';
 
 /**
  * Write the debug bridge script to a file for registration via autoLoadJavaScriptFile
- * @returns {Promise<string>} Absolute path to the written file
+ * @returns Absolute path to the written file
  */
-export const writeDebugBridgeFile = async () => {
+export const writeDebugBridgeFile = async (): Promise<string> => {
   const filePath = path.join(knownFolders.documents().path, DEBUG_BRIDGE_SCRIPT_FILENAME);
   await File.fromPath(filePath).writeText(buildDebugBridgeScript());
   return filePath;
@@ -116,6 +117,6 @@ export const writeDebugBridgeFile = async () => {
  * Inject the debug bridge directly via executeJavaScript.
  * Fallback for when the pre-registered script is not yet available at load finish.
  */
-export const injectDebugBridge = async webview => {
+export const injectDebugBridge = async (webview: AWebView): Promise<void> => {
   await webview.executeJavaScript(buildDebugBridgeScript());
 };

@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import {
   Button,
@@ -8,10 +8,20 @@ import {
   booleanConverter,
   colorProperty,
   fontInternalProperty,
+  type Style,
 } from '@nativescript/core';
 import { ACCENT_COLOR } from './ui';
 
 const accent = new Color(ACCENT_COLOR);
+
+type ButtonVariant = 'filled' | 'tinted' | 'plain';
+
+declare module '@nativescript/core/ui/button' {
+  interface Button {
+    // getDefault and setNative handlers, missing from the core typings
+    [handler: symbol]: (value?: unknown) => unknown;
+  }
+}
 
 /**
  * Button drawn by UIButtonConfiguration, iOS only. Button writes the title and color per state,
@@ -19,28 +29,36 @@ const accent = new Color(ACCENT_COLOR);
  * Of the CSS background only background-color and border-radius are drawn.
  */
 export class SystemButton extends Button {
+  nativeViewProtected: UIButton;
+  variant: ButtonVariant;
+  destructive: boolean;
+  icon: boolean;
+  // From the iOS View
+  _nativeBackgroundState: 'unset' | 'invalid' | 'drawn';
+  _configuredWidth: number | undefined;
+
   constructor() {
     super();
     // Keeps the theme's ".ns-dark Button" background and color off it
     this.cssType = 'SystemButton';
   }
 
-  _setNativeText() {
+  _setNativeText(): void {
     this._configure();
   }
 
-  _setColor() {
+  _setColor(): void {
     this._configure();
   }
 
-  [fontInternalProperty.setNative](value) {
+  [fontInternalProperty.setNative](value: unknown): void {
     super[fontInternalProperty.setNative](value);
     this._configure();
   }
 
   // After a width change, e.g. a rotation, the title stays where the last configuration update
   // put it. iOS 26 ignores the same configuration set again, so it is cleared first
-  layoutNativeView(left, top, right, bottom) {
+  layoutNativeView(left: number, top: number, right: number, bottom: number): void {
     super.layoutNativeView(left, top, right, bottom);
     const button = this.nativeViewProtected;
     if (!button) return;
@@ -52,12 +70,12 @@ export class SystemButton extends Button {
   }
 
   // UIKit would move a view backgroundColor into the configuration with its own corner radius
-  _redrawNativeBackground() {
+  _redrawNativeBackground(): void {
     this._configure();
     this._nativeBackgroundState = 'drawn';
   }
 
-  _configure() {
+  _configure(): void {
     const button = this.nativeViewProtected;
     if (!button) return;
     const { variant, destructive, icon } = this;
@@ -102,7 +120,10 @@ export class SystemButton extends Button {
     }
 
     // Css or higher: an inherited color is the page's text color, not meant for the button
-    const ownColor = this.style[colorProperty.sourceKey] >= 2 ? color : null;
+    const ownColor =
+      (this.style as Style & Record<symbol, number | undefined>)[colorProperty.sourceKey] >= 2
+        ? color
+        : null;
     // Liquid Glass titles don't follow the tint; a filled one lies on it
     const foreground =
       ownColor?.ios ??
@@ -116,14 +137,14 @@ export class SystemButton extends Button {
   }
 }
 
-const reconfigure = (name, defaultValue, valueConverter) =>
-  new Property({
+const reconfigure = <T>(name: string, defaultValue: T, valueConverter?: (value: string) => T) =>
+  new Property<SystemButton, T>({
     name,
     defaultValue,
     valueConverter,
     valueChanged: view => view._configure(),
   }).register(SystemButton);
 
-reconfigure('variant', 'tinted');
+reconfigure<ButtonVariant>('variant', 'tinted');
 reconfigure('destructive', false, booleanConverter);
 reconfigure('icon', false, booleanConverter);

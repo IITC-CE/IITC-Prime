@@ -83,7 +83,7 @@ import { contextMenu } from '@/utils/platform/context-menu';
 
 // Cubic-bezier [x1, y1, x2, y2] approximating the keyboard's (non-public) easing for the
 // iOS panel translation. Tune to better match the keyboard motion.
-const PANEL_CURVE = [0.2, 0.5, 0.7, 1.0];
+const PANEL_CURVE: [number, number, number, number] = [0.2, 0.5, 0.7, 1.0];
 
 export default {
   components: {

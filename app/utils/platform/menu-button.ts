@@ -1,4 +1,4 @@
-// Copyright (C) 2026 IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
+// Copyright (C) IITC-CE - GPL-3.0 with Store Exception - see LICENSE and COPYING.STORE
 
 import { Color, Property, View } from '@nativescript/core';
 import { ACCENT_COLOR } from './ui';
@@ -10,7 +10,11 @@ const accent = new Color(ACCENT_COLOR);
  * anchored to the row and draws the pop-up indicator. Emits `select` with { index }.
  */
 export class MenuButton extends View {
-  createNativeView() {
+  nativeViewProtected: UIButton;
+  items: string[] | undefined;
+  selectedIndex: number | undefined;
+
+  createNativeView(): UIButton {
     const button = getButtonClass().buttonWithType(UIButtonType.System);
     button.showsMenuAsPrimaryAction = true;
     // The menu follows the button's appearance, while the app is always dark
@@ -32,12 +36,12 @@ export class MenuButton extends View {
     return button;
   }
 
-  initNativeView() {
+  initNativeView(): void {
     super.initNativeView();
     this._updateMenu();
   }
 
-  _updateMenu() {
+  _updateMenu(): void {
     const button = this.nativeViewProtected;
     if (!button) return;
     const owner = new WeakRef(this);
@@ -61,13 +65,13 @@ export class MenuButton extends View {
 // Given the button or its image view, the system hides the indicator during the animation and
 // shows it late, so the preview is a copy of it. Opening, a row-sized preview keeps the menu over
 // the row; closing, the indicator alone, or on iOS 26 the menu ends as a glass drop over the text
-const indicatorPreview = (button, rowSized) => {
+const indicatorPreview = (button: UIButton, rowSized: boolean) => {
   const source = button.imageView;
   if (!source) return null;
   const copy = UIImageView.alloc().initWithImage(source.image);
   copy.tintColor = source.tintColor;
   copy.center = button.convertPointFromView(source.center, source.superview);
-  let view = copy;
+  let view: UIView = copy;
   if (rowSized) {
     view = UIView.alloc().initWithFrame(button.bounds);
     view.addSubview(copy);
@@ -78,11 +82,11 @@ const indicatorPreview = (button, rowSized) => {
   return UITargetedPreview.alloc().initWithViewParametersTarget(view, parameters, target);
 };
 
-let ButtonClass;
+let ButtonClass: Pick<typeof UIButton, 'buttonWithType'> | undefined;
 const getButtonClass = () =>
   (ButtonClass ??= UIButton.extend({
     // Taps on the row's padding, outside the button, open the menu too
-    pointInsideWithEvent(point, event) {
+    pointInsideWithEvent(point: CGPoint, event: _UIEvent | null) {
       const row = this.superview;
       return row
         ? CGRectContainsPoint(row.bounds, this.convertPointToView(point, row))
@@ -96,8 +100,11 @@ const getButtonClass = () =>
     },
   }));
 
-const updateMenu = name =>
-  new Property({ name, valueChanged: view => view._updateMenu() }).register(MenuButton);
+const updateMenu = (name: 'items' | 'selectedIndex') =>
+  new Property<MenuButton, MenuButton[typeof name]>({
+    name,
+    valueChanged: view => view._updateMenu(),
+  }).register(MenuButton);
 
 updateMenu('items');
 updateMenu('selectedIndex');
